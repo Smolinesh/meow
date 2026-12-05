@@ -408,13 +408,21 @@ function renderCushion(body, data) {
     ].join('');
 }
 
-function saveCushionInput(input) {
+async function saveCushionInput(input) {
     const text = input.value.trim();
     const amount = Number(text);
-    if (text === '' || !(amount >= 0) || amount === Number(input.dataset.before)) return;
-    if (!onlineOnly()) return;
+    const before = Number(input.dataset.before);
+    // Порожнє поле — не нуль: повертаємо те, що було.
+    if (text === '' || !(amount >= 0)) return void (input.value = before || '');
+    if (amount === before || !onlineOnly()) return;
     input.dataset.before = amount;
-    capAction(null, { action: 'setCushion', slot: input.dataset.cushionSlot || undefined, assetId: input.dataset.cushionAsset || undefined, amount, clientId: newId() });
+    let saved = false;
+    await capAction(null, { action: 'setCushion', slot: input.dataset.cushionSlot || undefined, assetId: input.dataset.cushionAsset || undefined, amount, clientId: newId() }, () => { saved = true; });
+    // Не збереглося — показуємо стару суму, щоб поле не вводило в оману.
+    if (!saved) {
+        input.dataset.before = before;
+        input.value = before || '';
+    }
 }
 
 // ---------- Вікно однієї суми ----------

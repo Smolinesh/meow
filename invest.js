@@ -814,7 +814,6 @@ function onInvestClick(event) {
     let hit;
     if ((hit = find('[data-asset]'))) return openAsset(hit.dataset.asset);
     if ((hit = find('[data-op]'))) return deleteOp(hit.dataset.op);
-    if ((hit = find('[data-perk]'))) return removePerk(hit.dataset.perk);
     if ((hit = find('[data-kind]'))) return setOpKind(hit.dataset.kind);
     if ((hit = find('[data-inv-go]'))) return switchTab(hit.dataset.invGo);
     if ((hit = find('[data-coin]'))) {

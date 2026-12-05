@@ -397,6 +397,13 @@
         </div>
     </div>
 
+    <div id="ach-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex flex-col justify-end">
+        <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto no-scrollbar border-t border-sumline">
+            <div id="ach-body" class="space-y-4"></div>
+            <button type="button" id="btn-close-ach" class="w-full bg-sumsoft text-sumink font-semibold py-3.5 rounded-2xl mt-5 active:opacity-80">Закрити</button>
+        </div>
+    </div>
+
     <!-- Period Modal -->
     <div id="period-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex flex-col justify-end">
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
@@ -408,10 +415,12 @@
 
     <script src="icons.js"></script>
     <script src="game.js"></script>
+    <script src="cat.js"></script>
     <script src="period.js"></script>
     <script src="invest-math.js"></script>
     <script src="pko.js"></script>
     <script src="capital.js"></script>
+    <script src="achievements.js"></script>
     <script src="invest.js"></script>
     <script src="app.js"></script>
 </body>

@@ -1,7 +1,7 @@
 // Стилі зібрані заздалегідь у styles.css. Після змін класів у index.html чи в .js:
 // npx tailwindcss@3.4 -c tailwind.config.js -i tailwind.css -o styles.css --minify
 module.exports = {
-    content: ['./index.html', './app.js', './icons.js', './pko.js', './capital.js', './invest.js', './period.js'],
+    content: ['./index.html', './app.js', './icons.js', './pko.js', './capital.js', './invest.js', './period.js', './achievements.js', './cat.js'],
     theme: {
         extend: {
             colors: {

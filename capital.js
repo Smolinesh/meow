@@ -88,67 +88,6 @@ function showToast(text) {
     toastTimer = setTimeout(() => show($('toast'), false), 4000);
 }
 
-function renderAchievements() {
-    const game = capUi.game;
-    if (!game || !capUi.data) {
-        $('quests-body').innerHTML = `<p class="text-sm text-sumtext text-center mt-10 px-4">${capitalMessage()}</p>`;
-        return;
-    }
-    // Поки пишеш перк, список не перемальовуємо, щоб не збити клавіатуру.
-    if (document.activeElement?.id === 'perk-input') return;
-    const quests = game.quests.map(q => {
-        const done = q.value >= q.target;
-        return `<div class="space-y-1">
-            <div class="flex justify-between text-sm"><span class="text-sumink font-medium">${q.icon} ${q.title}</span><span class="text-[11px] ${done ? 'text-sumgood' : 'text-sumtext'} shrink-0">${done && !q.monthly ? '✓ ' : ''}${q.text}</span></div>
-            ${bar(q.value / q.target, done ? '#2b8a50' : '#5154d4')}
-        </div>`;
-    }).join('');
-    const badges = game.badges.map(b => `
-        <div class="rounded-2xl p-3 text-center border ${b.done ? '' : 'opacity-45'}" style="${tintStyle(b.done ? '#a3760a' : '#6d727c')}">
-            <div class="text-2xl">${b.icon}</div>
-            <div class="text-[11px] font-semibold text-sumink leading-tight mt-1">${b.title}</div>
-            <div class="text-[10px] text-sumtext leading-tight mt-1">${b.done ? 'отримано' : b.hint}</div>
-        </div>`).join('');
-    const awards = capUi.data.awards;
-    const perks = awards.filter(a => a.id.startsWith('perk-')).map(a => `
-        <div class="flex justify-between items-center bg-sumbg rounded-xl px-3 py-2">
-            <span class="text-sm text-sumink truncate">🎓 ${esc(a.title)}</span>
-            <button data-perk="${esc(a.id)}" class="text-sumbad px-2">✕</button>
-        </div>`).join('');
-    const recent = awards.filter(a => !a.id.startsWith('perk-')).slice(-8).reverse()
-        .map(a => `<div class="flex justify-between text-xs"><span class="text-sumtext truncate">${esc(a.title)}</span><span class="text-sumwarn shrink-0">+${a.xp} XP</span></div>`).join('');
-
-    $('quests-body').innerHTML = [
-        heroCard('#c2620f', `<div class="text-center space-y-2">
-            <div class="text-6xl">${game.pet.icon}</div>
-            <p class="text-xl font-bold">${game.pet.title}</p>
-            <p class="text-xs">Рівень ${game.pet.level} · ${num(game.xp, 0)} XP · до наступного ${num(game.pet.next - game.xp, 0)}</p>
-            <div class="w-full bg-white/30 rounded-full h-[6px]"><div class="h-[6px] rounded-full bg-white" style="width: ${Math.max(0, Math.min(100, game.pet.progress * 100))}%"></div></div>
-            <p class="text-xs">🧘 Спокійна серія: ${game.calmStreak} дн. · 🔥 Внески поспіль: ${game.investStreak} міс.</p>
-            <p class="text-[11px] text-white/85">Дні пораховано до ${shortDay(game.horizon)}${game.waitingForPko ? ' (остання операція PKO; імпортуй свіжу виписку)' : ''}.</p>
-        </div>`),
-        heading('Квести місяця'), tintCard('#5154d4', quests),
-        heading('Досягнення', `${game.badges.filter(b => b.done).length}/${game.badges.length}`), `<div class="grid grid-cols-3 gap-2">${badges}</div>`,
-        heading('Мої перки'), card(`${perks}
-            <div class="flex gap-2"><input id="perk-input" maxlength="60" placeholder="Напр.: Технолог CAM" class="flex-1 min-w-0 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-sumink focus:outline-none focus:border-sumacc"><button id="btn-add-perk" class="px-4 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Додати</button></div>`),
-        recent ? heading('Останні нагороди') + card(recent) : '',
-        card(`<p class="text-xs text-sumtext leading-relaxed">XP дають: спокійний день (без ресторанів, таксі, розваг і речей) +10 · внесок в інвестиції за місяць +150 · розібраний місяць +50 · місяць у плюсі +100 · відкладено 20% доходу +100 · кожен утриманий бюджет +40, усі разом ще +100 · досягнення +50 · перк +100. XP за спокійні дні поточного місяця уточнюється, доки приходять дані; решта отриманого не забирається. За прибуток і кількість угод XP немає.</p>`)
-    ].join('');
-    $('btn-add-perk').onclick = addPerk;
-}
-
-function addPerk() {
-    const title = $('perk-input').value.trim();
-    if (!title || !onlineOnly()) return;
-    $('perk-input').blur();
-    capAction($('btn-add-perk'), { action: 'saveAwards', awards: [{ id: 'perk-' + newId().slice(0, 12), title, xp: 100 }] });
-}
-
-function removePerk(id) {
-    if (!confirm('Прибрати цей перк?') || !onlineOnly()) return;
-    capAction(null, { action: 'removeAward', id });
-}
-
 // Зміна в інвестиціях чи подушці: після успіху перечитуємо і їх, і операції.
 async function capAction(button, payload, onSuccess = () => {}) {
     if (button) button.disabled = true;

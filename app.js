@@ -32,8 +32,8 @@ const EXPENSE_TREE = {
     'Подарунки': { icon: 'gift', color: '#a3760a', subs: {} },
     'Інше': { icon: 'box', color: '#6d727c', subs: {} }
 };
-const INCOME_CATS = ['Зарплата', 'Подарунок', 'Відсотки', 'Повернення', 'Переказ', 'Інше'];
-const INCOME_COLORS = { 'Зарплата': '#23854c', 'Подарунок': '#cf4283', 'Відсотки': '#a3760a', 'Повернення': '#1f86b8', 'Переказ': '#6d727c', 'Інше': '#8855cc' };
+const INCOME_CATS = ['Зарплата', 'Підробіток', 'Подарунок', 'Відсотки', 'Повернення', 'Переказ', 'Інше'];
+const INCOME_COLORS = { 'Зарплата': '#23854c', 'Підробіток': '#138a7a', 'Подарунок': '#cf4283', 'Відсотки': '#a3760a', 'Повернення': '#1f86b8', 'Переказ': '#6d727c', 'Інше': '#8855cc' };
 // Власні кольори підкатегорій, щоб у розбивці вони не були одного кольору.
 const SUB_COLORS = {
     'Їжа: Магазини': '#cf6a14', 'Їжа: Ресторани': '#d0443a',
@@ -49,7 +49,7 @@ const CATEGORY_RENAMES = { 'Житло: Комуналка': 'Житло: Оре
 const currentCategory = category => CATEGORY_RENAMES[category] || category;
 const expenseColor = category => SUB_COLORS[category] || (EXPENSE_TREE[splitCategory(category)[0]] || EXPENSE_TREE['Інше']).color;
 const EXTRA_ICONS = {
-    'Зарплата': 'cash', 'Відсотки': 'trend', 'Подарунок': 'gift', 'Повернення': 'back', 'Переказ': 'swap',
+    'Зарплата': 'cash', 'Підробіток': 'briefcase', 'Відсотки': 'trend', 'Подарунок': 'gift', 'Повернення': 'back', 'Переказ': 'swap',
     'Корекція': 'wrench', 'Корекція балансу': 'wrench', '⚠️ Очікує конвертації': 'hourglass', 'Нерозподілене': 'question'
 };
 const INBOX_CATS = ['Нерозподілене', '⚠️ Очікує конвертації'];
@@ -1305,6 +1305,7 @@ $('btn-save-budget').onclick = () => saveBudget($('btn-save-budget'), false);
 $('btn-remove-budget').onclick = () => saveBudget($('btn-remove-budget'), true);
 registerPeriodBar('stats', analytics.range, updateAnalytics);
 initInvest();
+initAchievements();
 
 buildNumpad();
 showAuthScreen();

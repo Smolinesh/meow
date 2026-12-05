@@ -1,0 +1,189 @@
+'use strict';
+
+// ===================== Екран «Досягнення» =====================
+
+const WEAR_KEY = 'meow-wear';
+let openedAchievement = '';
+
+function wearChoice() {
+    try {
+        return JSON.parse(localStorage.getItem(WEAR_KEY)) || {};
+    } catch {
+        return {};
+    }
+}
+
+function saveWearChoice(choice) {
+    try {
+        localStorage.setItem(WEAR_KEY, JSON.stringify(choice));
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+const allAchievements = game => [game.road, ...game.groups.flatMap(g => g.items)];
+// Повторюване показує лічильник, зі сходинками показує, скільки з них пройдено.
+const achievementBadge = a => a.kind === 'repeat'
+    ? (a.count ? `×${a.count}` : '')
+    : (a.total > 1 && a.done ? `${a.done}/${a.total}` : '');
+const isComplete = a => a.kind === 'tiers' && !a.next;
+const isStarted = a => a.kind === 'tiers' ? a.done > 0 : a.count > 0;
+const nextReward = a => isComplete(a) ? '' : a.kind === 'tiers' ? `+${a.next.xp} XP` : '';
+
+function achievementRow(a) {
+    const color = isComplete(a) ? '#2b8a50' : a.color;
+    const badge = achievementBadge(a);
+    return `<button data-ach="${a.key}" class="w-full flex items-center gap-3 text-left p-3 rounded-[20px] border active:opacity-80" style="${tintStyle(isStarted(a) ? color : '#4a5068')}">
+        ${isStarted(a) ? solidTile(a.icon, color, 44) : iconTile(a.icon, a.color, 44)}
+        <span class="flex-1 min-w-0 space-y-1.5">
+            <span class="flex justify-between items-center gap-2">
+                <span class="text-sm font-semibold text-sumink truncate">${a.title}</span>
+                <span class="shrink-0 flex items-center gap-1.5">${a.accessory && ACCESSORIES[a.accessory] ? `<span class="flex items-center justify-center w-6 h-5 ${a.kind === 'repeat' && a.count ? '' : 'opacity-60'}">${accessorySvg(a.accessory, 22)}</span>` : ''}${badge ? `<span class="text-[11px] font-bold text-sumwarn bg-sumwarnbg rounded-full px-2 py-0.5">${badge}</span>` : ''}</span>
+            </span>
+            <span class="block">${bar(a.progress, isComplete(a) ? '#2b8a50' : a.over ? '#c2483e' : a.color)}</span>
+            <span class="flex justify-between gap-2 text-[11px] text-sumtext"><span class="truncate">${a.text}</span><span class="shrink-0">${nextReward(a)}</span></span>
+        </span>
+    </button>`;
+}
+
+function questRow(q) {
+    const color = q.done ? '#2b8a50' : q.over ? '#c2483e' : q.color;
+    const tag = q.key ? 'button' : 'div';
+    return `<${tag} ${q.key ? `data-quest="${q.key}"` : ''} class="w-full flex items-center gap-3 text-left">
+        ${iconTile(q.icon, color, 36)}
+        <span class="flex-1 min-w-0 space-y-1">
+            <span class="flex justify-between gap-2"><span class="text-sm font-semibold text-sumink truncate">${q.title}${q.count ? ` <span class="text-[11px] font-bold text-sumwarn">×${q.count}</span>` : ''}</span><span class="shrink-0 text-[11px] ${q.done ? 'text-sumgood font-bold' : 'text-sumtext'}">${q.done ? '✓ ' : ''}${q.xp ? `${String(q.xp).startsWith('до ') ? `до +${String(q.xp).slice(3)}` : `+${q.xp}`} XP` : ''}</span></span>
+            <span class="block">${bar(q.progress, color)}</span>
+            <span class="block text-[11px] ${q.over ? 'text-sumbad' : 'text-sumtext'} truncate">${q.text}</span>
+        </span>
+    </${tag}>`;
+}
+
+function catCard(game) {
+    const worn = catOutfit(game.accessories, wearChoice());
+    const wardrobe = Object.entries(ACCESSORIES).map(([name, item]) => {
+        const owned = game.accessories[name]?.owned;
+        const on = worn[item.slot] === name;
+        return `<button data-acc="${name}" aria-label="${item.title}" aria-pressed="${on}" class="relative h-14 flex items-center justify-center rounded-2xl border ${on ? 'border-sumacc bg-sumacc/25' : 'border-sumline bg-sumbg/60'}">
+            <span class="${owned ? '' : 'opacity-40 grayscale'}">${accessorySvg(name, 40)}</span>
+            ${owned ? '' : '<span class="absolute right-1 bottom-0.5 text-[10px]">🔒</span>'}
+        </button>`;
+    }).join('');
+    const pet = game.pet;
+    return tintCard('#cf6a14', `
+        <div class="flex justify-center">${catSvg(pet.level, worn, 220)}</div>
+        <div class="text-center">
+            <p class="text-xl font-bold text-sumink">${pet.title}</p>
+            <p class="text-xs text-sumtext mt-0.5">Рівень ${pet.level} · ${num(game.xp, 0)} XP · до наступного ${num(pet.next - game.xp, 0)}</p>
+        </div>
+        ${bar(pet.progress, '#f2a24a')}
+        <div class="grid grid-cols-5 gap-2 pt-1">${wardrobe}</div>
+        ${game.waitingForPko ? `<p class="text-[11px] text-sumwarn text-center">Дані PKO є до ${shortDay(game.horizon)}. Імпортуй свіжу виписку.</p>` : ''}`);
+}
+
+function roadCard(road) {
+    if (road.net === null) {
+        return `<button data-ach="road" class="w-full text-left">${tintCard('#4a63cf', '<p class="text-sm font-semibold text-sumink">Дорога капіталу</p><p class="text-xs text-sumtext">Чекаю на ціни активів, щоб порахувати суму.</p>')}</button>`;
+    }
+    const part = road.goal / 20;
+    const segments = Array.from({ length: 20 }, (_, i) => {
+        const share = Math.max(0, Math.min(1, (road.net - i * part) / part));
+        return `<span class="flex-1 h-3 rounded-[3px] bg-sumsoft overflow-hidden"><span class="block h-full" style="width: ${share * 100}%; background-color: #8ea0ee"></span></span>`;
+    }).join('');
+    const toStop = road.net >= road.goal ? 'ціль пройдена' : `до зупинки ${road.stop + 1}: ${usd(road.toStop)}`;
+    return `<button data-ach="road" class="w-full text-left active:opacity-80">${tintCard('#4a63cf', `
+        <div class="flex justify-between items-baseline gap-2"><p class="text-sm font-semibold text-sumink">Дорога до $${num(road.goal, 0)}</p><p class="text-xs text-sumtext">${percent(Math.min(1, road.net / road.goal))}</p></div>
+        <p class="text-3xl font-bold text-sumink">${usd(road.net)}</p>
+        <div class="flex gap-[3px]">${segments}</div>
+        <div class="flex justify-between gap-2 text-[11px] text-sumtext"><span>Зупинка ${road.stop} з ${road.stops}</span><span>${toStop}</span></div>`)}</button>`;
+}
+
+function renderAchievements() {
+    const game = capUi.game;
+    if (!game || !capUi.data) {
+        $('quests-body').innerHTML = `<p class="text-sm text-sumtext text-center mt-10 px-4">${capitalMessage()}</p>`;
+        return;
+    }
+    const groups = game.groups.map(group => [
+        heading(group.title),
+        `<div class="space-y-2">${group.items.map(achievementRow).join('')}</div>`
+    ].join('')).join('');
+
+    $('quests-body').innerHTML = [
+        catCard(game),
+        roadCard(game.road),
+        heading('Цей тиждень'), tintCard('#138a7a', game.weekly.map(questRow).join('')),
+        heading('Цей місяць'), tintCard('#5154d4', game.monthly.map(questRow).join('')),
+        heading('Досягнення', `здобуто ${game.done}`),
+        groups
+    ].join('');
+    if (openedAchievement) fillAchievement();
+}
+
+// ---------- Картка одного досягнення ----------
+
+function openAchievement(key) {
+    openedAchievement = key;
+    fillAchievement();
+    show($('ach-modal'), true);
+}
+
+function closeAchievement() {
+    openedAchievement = '';
+    show($('ach-modal'), false);
+}
+
+function fillAchievement() {
+    const game = capUi.game;
+    const a = game && [...allAchievements(game), ...game.weekly].find(item => item.key === openedAchievement);
+    if (!a) return closeAchievement();
+    const item = a.accessory && ACCESSORIES[a.accessory];
+    let list = '';
+    if (a.kind === 'tiers') {
+        list = a.steps.map(step => `
+            <div class="flex justify-between items-center gap-3 rounded-xl px-3 py-2 ${step.done ? 'bg-sumgood/25' : 'bg-sumbg'}">
+                <span class="text-sm ${step.done ? 'text-sumink font-semibold' : 'text-sumtext'}">${step.done ? '✓ ' : ''}${step.label}</span>
+                <span class="flex items-center gap-2 text-xs text-sumtext">${step.accessory ? accessorySvg(step.accessory, 26) : ''}${a.accessoryAt === step.id ? accessorySvg(a.accessory, 26) : ''}+${step.xp} XP</span>
+            </div>`).join('');
+    } else if (a.kind === 'repeat') {
+        list = a.times.slice(-6).reverse().map(t => `<div class="flex justify-between text-sm bg-sumgood/25 rounded-xl px-3 py-2"><span class="text-sumink">✓ ${t.when}</span></div>`).join('')
+            || '<p class="text-xs text-sumtext text-center">Ще жодного разу.</p>';
+    }
+    const count = a.kind === 'repeat' ? `Виконано: ${a.count}` : a.kind === 'tiers' ? `Сходинки: ${a.done} з ${a.total}` : a.count !== undefined ? `Виконано тижнів: ${a.count}` : '';
+    const reward = a.reward || (a.kind ? '' : `+${a.xp} XP`);
+    $('ach-body').innerHTML = `
+        <div class="flex justify-center">${solidTile(a.icon, a.color, 72)}</div>
+        <div class="text-center space-y-1">
+            <h2 class="text-xl font-bold text-sumink">${a.title}</h2>
+            <p class="text-sm italic text-sumwarn">«${a.story}»</p>
+        </div>
+        <p class="text-sm text-sumtext text-center">${a.how}</p>
+        <div class="space-y-1.5">${bar(a.progress, a.over ? '#c2483e' : a.color)}<p class="text-xs text-sumtext text-center">${a.text}</p></div>
+        ${reward || item ? `<div class="flex items-center justify-center gap-3 bg-sumbg rounded-2xl px-3 py-2">${item ? accessorySvg(a.accessory, 36) : ''}<span class="text-sm text-sumink">${reward || `Річ для кота: ${item.title.toLowerCase()}`}</span></div>` : ''}
+        ${count ? `<p class="text-xs font-semibold text-sumtext">${count}</p>` : ''}
+        <div class="space-y-1.5">${list}</div>`;
+}
+
+function onAchievementsClick(event) {
+    const find = selector => event.target.closest(selector);
+    let hit;
+    if ((hit = find('[data-ach]'))) return openAchievement(hit.dataset.ach);
+    if ((hit = find('[data-quest]'))) return openAchievement(hit.dataset.quest);
+    if ((hit = find('[data-acc]'))) {
+        const name = hit.dataset.acc;
+        const owner = capUi.game.accessories[name];
+        // Замкнена річ веде до досягнення, за яке її дають.
+        if (!owner?.owned) return owner && openAchievement(owner.from);
+        const slot = ACCESSORIES[name].slot;
+        const choice = wearChoice();
+        choice[slot] = catOutfit(capUi.game.accessories, choice)[slot] === name ? '' : name;
+        saveWearChoice(choice);
+        renderAchievements();
+    }
+}
+
+function initAchievements() {
+    $('quests-body').addEventListener('click', onAchievementsClick);
+    $('btn-close-ach').onclick = closeAchievement;
+    $('ach-modal').addEventListener('click', event => { if (event.target === $('ach-modal')) closeAchievement(); });
+}

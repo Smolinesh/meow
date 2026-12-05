@@ -41,7 +41,23 @@ const ICONS = {
     jar: ['M8 8h8l2 3v8a2 2 0 01-2 2H8a2 2 0 01-2-2v-8z', 'M7 3h10M9 3v5M15 3v5M10 15h4'],
     coin: [circlePath(12, 12, 9), 'M15 9.5a4 4 0 100 5'],
     bank: ['M3 9l9-5 9 5z', 'M5 12v6M10 12v6M14 12v6M19 12v6M3 21h18'],
-    paper: ['M6 3h9l4 4v14H6z', 'M9 11h7M9 15h7']
+    paper: ['M6 3h9l4 4v14H6z', 'M9 11h7M9 15h7'],
+    ring: [circlePath(12, 12, 9), `${circlePath(12, 12, 4)}M5.7 5.7l3.5 3.5M18.3 5.7l-3.5 3.5M5.7 18.3l3.5-3.5M18.3 18.3l-3.5-3.5`],
+    pig: ['M4 13a7 6 0 017-6h3l4-3v5l2 3h1v4h-3l-1 4h-3v-2h-4v2H7l-1-4a6 6 0 01-2-3z', 'M16 11h.01M9 7.500h4'],
+    down: ['M3 4v5l6 5 4-4 8 8V4z', 'M3 9l6 5 4-4 8 8M15 18h6v-6'],
+    up: ['M5 20v-8h4v8M15 20V4h4v16', 'M10 20v-5h4v5M3 20h18'],
+    target: [circlePath(12, 12, 9), `${circlePath(12, 12, 5)}M12 12h.01`],
+    bolt: ['M13 2L4 14h6l-1 8 9-12h-6z', ''],
+    brick: ['M3 9h18v9H3z', 'M12 9v4.5M3 13.500h18M8 13.500V18M16 13.500V18'],
+    bricks: ['M3 5h18v14H3z', 'M3 9.700h18M3 14.300h18M9 5v4.700M15 9.700v4.600M9 14.300V19'],
+    calendar: ['M4 6h16v14H4z', 'M4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'],
+    basket: ['M3 10h18l-2 10H5z', 'M8 10l3-6M16 10l-3-6M9 13v4M12 13v4M15 13v4'],
+    briefcase: ['M4 8h16v12H4z', 'M9 8V5h6v3M4 13h16'],
+    trophy: ['M7 4h10v5a5 5 0 01-10 0z', 'M7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3M12 14v4M8 20h8'],
+    tree: ['M12 3l5 7h-3l5 7H5l5-7H7z', 'M12 17v4'],
+    star: ['M12 3l2.700 5.800 6.300.800-4.600 4.400 1.200 6.200L12 17.200 6.400 20.200l1.200-6.200L3 9.600l6.300-.800z', ''],
+    flag: ['M6 4h12l-3 4 3 4H6z', 'M6 3v18'],
+    feather: ['M20 4c-8 0-13 5-13 12h6c4-2 7-6 7-12z', 'M4 20l10-10']
 };
 
 function iconSvg(name, color, size = 22) {

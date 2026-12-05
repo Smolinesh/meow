@@ -484,9 +484,65 @@ function renderList(list, containerId, { isInbox = false, emptyText = 'Нема�
 
 function renderTransactions() {
     const inbox = state.transactions.filter(needsReview);
-    renderList(state.transactions.filter(tx => !needsReview(tx)), 'transactions-container');
+    renderOverview();
     renderList(inbox, 'inbox-container', { isInbox: true, emptyText: 'Inbox порожній 🎉' });
     show($('inbox-badge'), inbox.length > 0);
+}
+
+// ===================== Пошук =====================
+
+// Без урахування регістру й латинських діакритик: «zabka» знаходить «Żabka».
+const searchText = value => String(value ?? '').toLowerCase().replace(/ł/g, 'l')
+    .normalize('NFD').replace(/([a-z])[\u0300-\u036f]+/g, '$1').normalize('NFC');
+// Сума в гривнях з опису Monobank не бере участі в пошуку, інакше «25» знаходило б «-725.06 UAH».
+const BANK_AMOUNT = /\(-?\d+(?:\.\d+)? [A-Z]{3}\)/g;
+const NUMBER_WORD = /^\d+([.,]\d{1,2})?$/;
+
+function amountMatches(amount, word) {
+    const value = Math.abs(Number(amount));
+    const wanted = Number(word.replace(',', '.'));
+    return /[.,]/.test(word) ? round2(value) === wanted : Math.trunc(value) === wanted;
+}
+
+// «5.12» чи «05.12» це також пошук за датою; сама «26» датою не вважається.
+function dayMatches(day, word) {
+    const parts = word.match(/^(\d{1,2})\.(\d{2})$/);
+    return Boolean(parts) && day.startsWith(`${parts[1].padStart(2, '0')}.${parts[2]}.`);
+}
+
+// Кожне слово запиту має знайтися в описі, категорії, рахунку, місяці, даті або сумі.
+function searchTransactions(list, query) {
+    const words = searchText(query).split(/\s+/).filter(Boolean);
+    return list.filter(tx => {
+        const date = parseTxDate(tx.date);
+        const day = [date.getDate(), date.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('.') + '.' + date.getFullYear();
+        const text = searchText([
+            String(tx.description).replace(BANK_AMOUNT, ''),
+            tx.type === 'Transfer' ? 'Переказ' : tx.category,
+            tx.accountFrom, tx.accountTo, UK_MONTHS_NOM[date.getMonth()]
+        ].join(' '));
+        return words.every(word => NUMBER_WORD.test(word)
+            ? amountMatches(tx.amount, word) || text.includes(word) || dayMatches(day, word)
+            : text.includes(word) || day.includes(word));
+    });
+}
+
+function renderOverview() {
+    const query = $('search-input').value.trim();
+    show($('search-clear'), Boolean($('search-input').value));
+    show($('search-summary'), Boolean(query));
+    if (!query) return renderList(state.transactions.filter(tx => !needsReview(tx)), 'transactions-container');
+    // Під час пошуку показуємо всю історію, разом з операціями з Inbox.
+    const found = searchTransactions(state.transactions, query);
+    const spent = sumAmounts(found.filter(tx => tx.type === 'Expense'));
+    const earned = sumAmounts(found.filter(tx => tx.type === 'Income'));
+    $('search-summary').textContent = [`Знайдено: ${found.length}`, spent && `витрати ${fmt(spent)}`, earned && `доходи ${fmt(earned)}`].filter(Boolean).join(' · ');
+    renderList(found, 'transactions-container', { emptyText: 'Нічого не знайдено.' });
+}
+
+function clearSearch() {
+    $('search-input').value = '';
+    renderOverview();
 }
 
 function showSubView(title, label, amount, list) {
@@ -1014,6 +1070,9 @@ document.addEventListener('click', event => {
 });
 
 $('btn-sync').onclick = () => flushQueue().finally(syncData);
+$('search-input').oninput = renderOverview;
+$('search-input').onkeydown = event => { if (event.key === 'Enter') event.target.blur(); };
+$('search-clear').onclick = clearSearch;
 $('btn-add-modal').onclick = () => openTxModal(null);
 $('btn-submit-tx').onclick = submitTx;
 $('btn-delete-tx').onclick = deleteTx;

@@ -67,8 +67,8 @@ function drawLines(id, series, lines) {
             maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${usd(ctx.parsed.y)}` } } },
             scales: {
-                x: { ticks: { color: '#5a5e64', maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { color: '#5a5e64', maxTicksLimit: 5, callback: v => usd(v) }, grid: { color: '#e2e1dc' } }
+                x: { ticks: { color: '#a6abc3', maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: '#a6abc3', maxTicksLimit: 5, callback: v => usd(v) }, grid: { color: '#3a3f56' } }
             }
         }
     });
@@ -150,7 +150,7 @@ function goalsHtml(data) {
             <p class="text-[11px] text-sumtext">${need}</p>
         </div>`;
     }).join('');
-    return tintCard('#8855cc', `${rows}<button type="button" data-inv-action="goals" class="w-full py-2 text-xs font-semibold text-sumink bg-white rounded-xl">Змінити цілі</button>`);
+    return tintCard('#8855cc', `${rows}<button type="button" data-inv-action="goals" class="w-full py-2 text-xs font-semibold text-sumink bg-sumsoft rounded-xl">Змінити цілі</button>`);
 }
 
 function monthsUntil(day) {
@@ -188,7 +188,7 @@ function renderTotal(body, data) {
             <p class="text-sm font-medium">Зараз</p>
             <p class="text-4xl font-bold">${total === null ? '—' : usd(total)}</p>
             <p class="text-sm">${total === null ? '' : plnHint(total)}</p>
-            <div class="!mt-3 bg-white rounded-2xl px-3 py-2">${changeHtml(result)}</div>
+            <div class="!mt-3 bg-sumcard rounded-2xl px-3 py-2">${changeHtml(result)}</div>
             ${pastRange(range) && result.value !== null ? `<p class="text-xs">На кінець періоду було ${usd(result.value)}</p>` : ''}
         </div>`),
         warningsHtml(data),
@@ -209,7 +209,7 @@ function renderTotal(body, data) {
 const sectionAssets = (data, name) => data.assets.filter(a => a.section === name && !a.archived);
 
 function statCell(label, value, hint = '', color = 'text-sumink') {
-    return `<div class="bg-white rounded-2xl p-3"><p class="text-[11px] text-sumtext">${label}</p><p class="text-lg font-bold ${color} leading-tight mt-0.5">${value}</p><p class="text-[11px] text-sumtext leading-tight">${hint}</p></div>`;
+    return `<div class="bg-sumcard rounded-2xl p-3"><p class="text-[11px] text-sumtext">${label}</p><p class="text-lg font-bold ${color} leading-tight mt-0.5">${value}</p><p class="text-[11px] text-sumtext leading-tight">${hint}</p></div>`;
 }
 
 function statsTableHtml(data, name, range) {
@@ -316,7 +316,7 @@ function renderSection(body, data, name) {
         periodBarHtml('invest'),
         statsTableHtml(data, name, range),
         warningsHtml(data),
-        `<div class="grid grid-cols-2 gap-3">${actionButton('stats', '📊 Статистика', 'text-white bg-sumacc', name)}${actionButton('baseline', '✎ Вклав раніше', 'text-sumacc bg-white', name)}</div>`,
+        `<div class="grid grid-cols-2 gap-3">${actionButton('stats', '📊 Статистика', 'text-white bg-sumacc', name)}${actionButton('baseline', '✎ Вклав раніше', 'text-sumacc bg-sumcard', name)}</div>`,
         holdingsHtml(data, name),
         heading('Операції', ops.length ? String(ops.length) : ''),
         ops.length ? `<div class="space-y-2">${ops.map(op => opRowHtml(data, op)).join('')}</div>`
@@ -407,7 +407,7 @@ function renderCushion(body, data) {
         warningsHtml(data),
         card(items.map(cushionRowHtml).join(''), '!space-y-0 !py-1'),
         '<p class="text-[11px] text-sumtext px-1">Просто впиши, скільки зараз є, — збережеться саме. Гроші на карті тримай тут сталою сумою. Гаманці з обліку витрат сюди не входять.</p>',
-        `<button type="button" data-inv-action="cushion-link" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">🔗 Банківська витрата була відкладанням</button>`,
+        `<button type="button" data-inv-action="cushion-link" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">🔗 Банківська витрата була відкладанням</button>`,
         moves.length ? heading('Історія змін') + `<div class="space-y-2">${moves.map(op => opRowHtml(data, op)).join('')}</div>` : ''
     ].join('');
 }

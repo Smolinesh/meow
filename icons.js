@@ -52,8 +52,25 @@ function iconSvg(name, color, size = 22) {
 }
 
 // Значок на світлій плитці того самого кольору.
+// Світліший відтінок того самого кольору, щоб значок читався на темному.
+function lighten(color, amount = 0.35) {
+    const channel = at => parseInt(color.slice(at, at + 2), 16);
+    return '#' + [1, 3, 5].map(at => Math.round(channel(at) + (255 - channel(at)) * amount).toString(16).padStart(2, '0')).join('');
+}
+
 function iconTile(name, color, size = 44) {
-    return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}1f">${iconSvg(name, color, Math.round(size * 0.64))}</span>`;
+    return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}33">${iconSvg(name, lighten(color), Math.round(size * 0.64))}</span>`;
+}
+
+// Банківські картки замість букв: червона PKO зі смугами і чорна Monobank зі значком безконтактної оплати.
+const CARD_ART = {
+    pko: { base: '#c3242c', edge: '#e2646a', art: '<path d="M25 1h7L21 25h-7z" fill="#fff" opacity=".18"/><path d="M35 1h2.5L27 25h-4z" fill="#fff" opacity=".12"/>' },
+    mono: { base: '#0b0b0e', edge: '#7b8095', art: '<path d="M27.5 9.5a5 5 0 010 7M30.5 7.5a8.5 8.5 0 010 11M33.5 5.5a12 12 0 010 15" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>' }
+};
+
+function cardArt(bank, width = 40) {
+    const card = CARD_ART[bank];
+    return `<svg width="${width}" height="${Math.round(width * 0.65)}" viewBox="0 0 40 26" aria-hidden="true"><rect x=".6" y=".6" width="38.8" height="24.8" rx="5" fill="${card.base}" stroke="${card.edge}" stroke-width="1.2"/>${card.art}<rect x="5" y="7" width="9" height="7" rx="1.8" fill="#e8c56b"/><rect x="5" y="18" width="13" height="2.2" rx="1.1" fill="#fff" opacity=".6"/></svg>`;
 }
 
 // Суцільна плитка з білим значком: для того, що має виділятися серед сусідів.
@@ -61,12 +78,13 @@ function solidTile(name, color, size = 44) {
     return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}">${iconSvg(name, '#ffffff', Math.round(size * 0.62))}</span>`;
 }
 
-// Біла картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
-const tintStyle = color => `background-color: #ffffff; background-image: linear-gradient(${color}14, ${color}14); border-color: ${color}38`;
-// Насичений блок із білим текстом. Перший колір лишається, якщо телефон не вміє color-mix.
-const heroStyle = color => `background-color: ${color}; background-image: linear-gradient(135deg, color-mix(in srgb, ${color} 94%, #ffffff), color-mix(in srgb, ${color} 64%, #17183a))`;
+// Темна картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
+const tintStyle = color => `background-color: #232635; background-image: linear-gradient(${color}1f, ${color}1f); border-color: ${color}55`;
+// Приглушений кольоровий блок із білим текстом. Перший колір лишається, якщо телефон не вміє color-mix.
+const heroStyle = color => `background-color: ${color}; background-image: linear-gradient(135deg, color-mix(in srgb, ${color} 70%, #181a24), color-mix(in srgb, ${color} 38%, #181a24))`;
 
 // Значки, що стоять прямо в розмітці сторінки: <span data-icon="cash" data-color="#23854c">.
 if (typeof document !== 'undefined') {
+    document.querySelectorAll('[data-card]').forEach(element => { element.innerHTML = cardArt(element.dataset.card, 44); });
     document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = iconTile(element.dataset.icon, element.dataset.color, Number(element.dataset.size) || 40); });
 }

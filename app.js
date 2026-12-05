@@ -229,7 +229,7 @@ async function checkPin(pin) {
 function updatePinDots() {
     document.querySelectorAll('.pin-dot').forEach((dot, i) => {
         dot.classList.toggle('bg-sumacc', i < currentPin.length);
-        dot.classList.toggle('bg-sumcard', i >= currentPin.length);
+        dot.classList.toggle('bg-sumline', i >= currentPin.length);
     });
 }
 
@@ -622,7 +622,7 @@ function renderList(list, containerId, { isInbox = false, emptyText = 'Нема�
     });
     const visible = [...days.values()].slice(0, DAYS_PER_PAGE * (listPages.get(containerId) || 1));
     const more = days.size > visible.length
-        ? `<button type="button" data-more="${containerId}" class="w-full mt-4 py-3 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">Показати ще (${days.size - visible.length} дн.)</button>`
+        ? `<button type="button" data-more="${containerId}" class="w-full mt-4 py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Показати ще (${days.size - visible.length} дн.)</button>`
         : '';
     $(containerId).innerHTML = days.size
         ? visible.map(day => `<section class="mt-4">${dayHeaderHtml(day.date, day.sum)}<div class="space-y-1.5">${day.items.map(tx => txHtml(tx, isInbox)).join('')}</div></section>`).join('') + more
@@ -737,6 +737,8 @@ function showSubView(title, label, amount, list) {
     const tone = type === 'account' ? ACCOUNT_UI[name]?.[1] || '#5154d4'
         : analytics.kind === 'Income' ? categoryColor(name) : expenseColor(joinCategory(name, sub && sub !== NO_SUB ? sub : ''));
     $('sub-hero').style.cssText = heroStyle(tone);
+    const bank = type === 'account' ? ACCOUNT_UI[name]?.[0] : '';
+    $('sub-hero-card').innerHTML = bank?.startsWith('card:') ? cardArt(bank.slice(5), 62) : '';
     show($('sub-actions'), state.subView.type === 'account' && state.subView.name === 'PKO');
     show($('sub-summary'), state.subView.type === 'category');
     show($('sub-breakdown'), state.subView.type === 'category');
@@ -779,7 +781,7 @@ function openCategoryDetails(parent, sub = null) {
                 <span class="flex items-center gap-2.5 text-sm font-semibold text-sumink">${solidTile(getIcon(category), tone, 30)}${esc(name)}</span>
                 <span class="text-sm font-bold text-sumink">${fmt(sum)} <span class="text-[11px] text-sumtext">${percent.toFixed(0)}%</span></span>
             </div>
-            <div class="w-full bg-white rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${tone}"></div></div>
+            <div class="w-full bg-black/30 rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${tone}"></div></div>
         </div>`;
     }).join('');
     $('sub-summary').innerHTML = categorySummaryHtml(parent, total);
@@ -847,19 +849,20 @@ function selectCategory(category) {
 const formCategory = () => form.type === 'Expense' ? joinCategory($('form-acc2').value, $('form-sub').value) : $('form-acc2').value;
 
 // Значення форми живуть у прихованих списках, а на екрані це плитки й кнопки.
-const ACCOUNT_UI = { 'PKO': ['card', '#2b57a8'], 'Monobank': ['phone', '#1f2133'], 'Готівка': ['cash', '#23854c'], 'Скарбничка': ['jar', '#a3760a'] };
+const ACCOUNT_UI = { 'PKO': ['card:pko', '#c3242c'], 'Monobank': ['card:mono', '#0b0b0e'], 'Готівка': ['cash', '#23854c'], 'Скарбничка': ['jar', '#a3760a'] };
 
 // Увімкнена кнопка залита кольором свого рахунку чи підкатегорії, решта ледь ним підфарбовані.
 function chipsHtml(id, iconOf) {
     const select = $(id);
     // Підкатегорії мають стояти в один рядок, тому вони вужчі й ділять усю ширину.
-    const size = id === 'form-sub' ? 'flex-auto px-2' : 'px-1.5';
+    const size = id === 'form-sub' ? 'flex-auto gap-1.5 px-2 text-sm' : 'gap-1 px-1 text-[13px]';
     return [...select.options].map(item => {
         const active = item.value === select.value;
         const icon = iconOf ? iconOf(item.value) : null;
         const tone = icon ? icon[1] : '#5154d4';
-        const style = active ? `background-color: ${tone}; border-color: ${tone}` : tintStyle(tone);
-        return `<button type="button" data-choose="${id}" data-value="${esc(item.value)}" aria-pressed="${active}" class="flex items-center justify-center gap-1.5 min-h-[42px] min-w-0 ${size} rounded-full border text-sm font-semibold whitespace-nowrap ${active ? 'text-white' : 'text-sumink'}" style="${style}">${icon ? `<span class="shrink-0 flex">${iconSvg(icon[0], active ? '#ffffff' : icon[1], 18)}</span>` : ''}${esc(id === 'form-sub' && !item.value ? 'Загально' : item.textContent)}</button>`;
+        const style = active ? `background-color: ${tone}; border-color: ${lighten(tone, 0.45)}` : tintStyle(tone);
+        const art = !icon ? '' : icon[0].startsWith('card:') ? cardArt(icon[0].slice(5), 21) : iconSvg(icon[0], active ? '#ffffff' : lighten(tone), 18);
+        return `<button type="button" data-choose="${id}" data-value="${esc(item.value)}" aria-pressed="${active}" class="flex items-center justify-center min-h-[42px] min-w-0 ${size} rounded-full border font-semibold whitespace-nowrap ${active ? 'text-white' : 'text-sumink'}" style="${style}">${art ? `<span class="shrink-0 flex">${art}</span>` : ''}${esc(id === 'form-sub' && !item.value ? 'Загально' : item.textContent)}</button>`;
     }).join('');
 }
 
@@ -1111,7 +1114,7 @@ function categorySummaryHtml(parent, total) {
     const compare = range ? `<p class="text-xs font-semibold text-center">${comparisonHtml(total, previous, range)}</p>` : '';
     if (!hasBudgets()) return compare;
     const budget = budgetFor(parent);
-    const button = `<button data-budget class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">${budget ? 'Змінити бюджет' : 'Встановити бюджет на місяць'}</button>`;
+    const button = `<button data-budget class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">${budget ? 'Змінити бюджет' : 'Встановити бюджет на місяць'}</button>`;
     return `${compare}<div class="bg-sumcard p-3 rounded-2xl space-y-3">${budget ? `<div>${budgetBarHtml(parent, total, budget)}</div>` : ''}${button}</div>`;
 }
 
@@ -1178,7 +1181,7 @@ function drawChart(entries) {
             labels: empty ? ['Немає'] : entries.map(([category]) => category),
             datasets: [{
                 data: empty ? [1] : entries.map(([, sum]) => sum),
-                backgroundColor: empty ? ['#d3d8ea'] : entries.map(([category]) => categoryColor(category)),
+                backgroundColor: empty ? ['#3a3f56'] : entries.map(([category]) => categoryColor(category)),
                 borderWidth: 0, spacing: empty ? 0 : 8
             }]
         },
@@ -1187,7 +1190,7 @@ function drawChart(entries) {
             onClick: (event, elements) => {
                 if (empty || !elements.length) return resetChartCenter();
                 const [category, sum] = entries[elements[0].index];
-                $('chart-icon-box').innerHTML = iconSvg(getIcon(category), categoryColor(category), 26);
+                $('chart-icon-box').innerHTML = iconSvg(getIcon(category), lighten(categoryColor(category)), 26);
                 show($('chart-icon-box'), true);
                 $('chart-lbl').textContent = category;
                 $('chart-val').textContent = ((sum / analytics.total) * 100).toFixed(0) + '%';
@@ -1202,7 +1205,7 @@ function categoryHtml(category, sum, previous) {
     const budget = budgetFor(category);
     const diff = previous === null ? 0 : round2(sum - previous);
     const bar = excluded ? '' : budget ? budgetBarHtml(category, sum, budget)
-        : `<div class="w-full bg-white rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
+        : `<div class="w-full bg-black/30 rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
     const change = excluded || !diff ? '' : ` · <span class="${changeColor(diff)}">${changeText(diff)}</span>`;
     return `
     <div class="p-3.5 rounded-[20px] border mb-2 cursor-pointer ${excluded ? 'opacity-40' : ''}" style="${tintStyle(categoryColor(category))}" data-category="${esc(category)}">
@@ -1255,6 +1258,8 @@ function toggleCategory(category) {
 }
 
 // ===================== Запуск =====================
+
+if (window.Chart) Object.assign(Chart.defaults, { color: '#a6abc3', borderColor: '#3a3f56' });
 
 // Один обробник для динамічних елементів: дані користувача не потрапляють у код.
 document.addEventListener('click', event => {

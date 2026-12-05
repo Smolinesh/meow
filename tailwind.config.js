@@ -5,19 +5,21 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                sumbg: '#e8ebf6',      // тло
-                sumcard: '#ffffff',    // картки
-                sumsoft: '#dce0f0',    // заглиблення, натиснуте
-                sumline: '#d3d8ea',    // рамки
-                sumink: '#1f2133',     // основний текст
-                sumtext: '#555a70',    // другорядний текст
-                sumacc: '#5154d4',     // акцент інтерфейсу
-                sumgood: '#1d7249',    // дохід, плюс
-                sumbad: '#b93a2f',     // мінус, видалення
-                sumexp: '#c24a33',     // увімкнені «Витрати»
-                sumwarn: '#845400',    // увага
-                sumwarnbg: '#ffecb8'
+                sumbg: '#181a24',      // тло
+                sumcard: '#232635',    // картки
+                sumsoft: '#2f3347',    // заглиблення, натиснуте
+                sumline: '#3a3f56',    // рамки
+                sumink: '#eef0f8',     // основний текст
+                sumtext: '#a6abc3',    // другорядний текст
+                sumacc: '#5b5fd9',     // акцент інтерфейсу (заливка)
+                sumgood: '#22835a',    // увімкнені «Доходи»
+                sumbad: '#c2483e',     // видалення
+                sumexp: '#bd4d38',     // увімкнені «Витрати»
+                sumwarn: '#f2c46c',    // увага
+                sumwarnbg: '#383021'
             },
+            // На темному тлі кольоровий текст має бути світлішим за заливку того самого кольору.
+            textColor: { sumacc: '#aaadff', sumgood: '#5ed29b', sumbad: '#ff8a7e' },
             fontFamily: { sans: ['Onest', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'] }
         }
     }

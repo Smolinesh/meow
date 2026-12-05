@@ -130,7 +130,7 @@ function renderAchievements() {
         heading('Квести місяця'), tintCard('#5154d4', quests),
         heading('Досягнення', `${game.badges.filter(b => b.done).length}/${game.badges.length}`), `<div class="grid grid-cols-3 gap-2">${badges}</div>`,
         heading('Мої перки'), card(`${perks}
-            <div class="flex gap-2"><input id="perk-input" maxlength="60" placeholder="Напр.: Технолог CAM" class="flex-1 min-w-0 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-sumink focus:outline-none focus:border-sumacc"><button id="btn-add-perk" class="px-4 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">Додати</button></div>`),
+            <div class="flex gap-2"><input id="perk-input" maxlength="60" placeholder="Напр.: Технолог CAM" class="flex-1 min-w-0 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-sumink focus:outline-none focus:border-sumacc"><button id="btn-add-perk" class="px-4 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Додати</button></div>`),
         recent ? heading('Останні нагороди') + card(recent) : '',
         card(`<p class="text-xs text-sumtext leading-relaxed">XP дають: спокійний день (без ресторанів, таксі, розваг і речей) +10 · внесок в інвестиції за місяць +150 · розібраний місяць +50 · місяць у плюсі +100 · відкладено 20% доходу +100 · кожен утриманий бюджет +40, усі разом ще +100 · досягнення +50 · перк +100. XP за спокійні дні поточного місяця уточнюється, доки приходять дані; решта отриманого не забирається. За прибуток і кількість угод XP немає.</p>`)
     ].join('');

@@ -1,6 +1,6 @@
 // Файли застосунку: спочатку мережа, кеш лише як запас для офлайну.
 // Тому після оновлення на GitHub не треба вручну міняти версію кешу.
-const CACHE_NAME = 'finance-pwa-v3';
+const CACHE_NAME = 'finance-pwa-v4';
 const APP_FILES = ['./', './index.html', './app.js', './manifest.json'];
 const CDN_HOSTS = ['cdn.tailwindcss.com', 'cdn.jsdelivr.net'];
 

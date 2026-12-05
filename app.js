@@ -19,24 +19,31 @@ const ACCOUNTS = {
 };
 const SPENDING_ACCOUNTS = ['PKO', 'Monobank', 'Готівка'];
 
-const CAT_ICONS = {
-    'Їжа: Магазини': '🛒', 'Їжа: Ресторани': '🍔',
-    'Трансп: Гром.': '🚌', 'Трансп: Машина': '🚗', 'Трансп: Таксі': '🚕',
-    'Житло: Оренда': '🏠', 'Житло: Побут': '🧻',
-    'Підписки': '📱', 'Догляд': '✂️',
-    'Дрібниці': '🛍️', 'Розваги': '🍿', 'Речі': '👕', 'Техніка': '💻',
-    'Здоров\'я: Аптека': '💊', 'Здоров\'я: Лікарі': '🩺',
-    'Зарплата': '💰', 'Відсотки': '📈', 'Подарунок': '🎁', 'Переказ': '⇄',
-    'Корекція': '🔧', '⚠️ Очікує конвертації': '⏳', 'Нерозподілене': '❓', 'Інше': '📦'
+// Категорії витрат: батьківська → підкатегорії. У таблиці зберігається як «Їжа: Магазини».
+const EXPENSE_TREE = {
+    'Їжа': { icon: '🍽️', color: '#7df2d5', subs: { 'Магазини': '🛒', 'Ресторани': '🍔', 'Доставка': '🛵', 'Кафе і снеки': '☕' } },
+    'Транспорт': { icon: '🚌', color: '#3b82f6', subs: { 'Громадський': '🚌', 'Таксі': '🚕', 'Поїзди': '🚆', 'Машина': '🚗' } },
+    'Житло': { icon: '🏠', color: '#f5a623', subs: { 'Оренда': '🏠', 'Комуналка': '💡', 'Побут': '🧻', 'Меблі і декор': '🛋️' } },
+    'Підписки': { icon: '📱', color: '#ec4899', subs: { 'Зв\'язок': '📶', 'Сервіси': '💻' } },
+    'Розваги': { icon: '🍿', color: '#8b5cf6', subs: { 'Ігри': '🎮', 'Бари і клуби': '🍸', 'Події': '🎬' } },
+    'Догляд': { icon: '✂️', color: '#14b8a6', subs: { 'Косметика': '🧴', 'Салон': '💈' } },
+    'Здоров\'я': { icon: '💊', color: '#ef4444', subs: { 'Аптека': '💊', 'Лікарі': '🩺' } },
+    'Речі': { icon: '👕', color: '#a3e635', subs: { 'Одяг': '👕', 'Техніка': '💻' } },
+    'Освіта': { icon: '📚', color: '#38bdf8', subs: { 'Курси': '📚' } },
+    'Фінанси': { icon: '🏦', color: '#94a3b8', subs: { 'Страхування': '🛡️', 'Комісії': '💸', 'Перекази людям': '🤝' } },
+    'Заощадження': { icon: '🫙', color: '#10b981', subs: { 'Банки': '🫙' } },
+    'Подарунки': { icon: '🎁', color: '#fb7185', subs: {} },
+    'Дрібниці': { icon: '🛍️', color: '#f59e0b', subs: {} },
+    'Інше': { icon: '📦', color: '#64748b', subs: {} }
 };
-const NOT_EXPENSE_CATS = ['Зарплата', 'Відсотки', 'Подарунок', 'Переказ', 'Корекція', '⚠️ Очікує конвертації', 'Нерозподілене', 'Інше'];
-const EXPENSE_CATS = Object.keys(CAT_ICONS).filter(c => !NOT_EXPENSE_CATS.includes(c)).concat('Інше');
-const INCOME_CATS = ['Зарплата', 'Подарунок', 'Відсотки', 'Переказ', 'Інше'];
+const INCOME_CATS = ['Зарплата', 'Подарунок', 'Відсотки', 'Повернення', 'Переказ', 'Заощадження: Банки', 'Інше'];
+const EXTRA_ICONS = {
+    'Зарплата': '💰', 'Відсотки': '📈', 'Подарунок': '🎁', 'Повернення': '↩️', 'Переказ': '⇄',
+    'Корекція': '🔧', '⚠️ Очікує конвертації': '⏳', 'Нерозподілене': '❓'
+};
 const INBOX_CATS = ['Нерозподілене', '⚠️ Очікує конвертації'];
 const CORRECTION_CATS = ['Корекція', 'Корекція балансу'];
-
-const CAT_COLORS = { 'Їжа: Магазини': '#7df2d5', 'Трансп: Гром.': '#3b82f6', 'Розваги': '#8b5cf6', 'Підписки': '#ec4899', 'Житло: Оренда': '#f5a623' };
-const BASE_COLORS = ['#f5a623', '#ef4444', '#ec4899', '#14b8a6', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#7df2d5'];
+const NO_SUB = 'Без підкатегорії';
 
 const UK_DAYS = ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'п\'ятниця', 'субота'];
 const UK_MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
@@ -48,7 +55,18 @@ const $ = id => document.getElementById(id);
 const show = (el, visible) => el.classList.toggle('hidden', !visible);
 const fmt = num => (Number(num) || 0).toFixed(2) + ' PLN';
 const round2 = num => Math.round(num * 100) / 100;
-const getIcon = cat => CAT_ICONS[cat] || '💳';
+function splitCategory(category) {
+    const text = String(category || 'Інше');
+    const at = text.indexOf(': ');
+    return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + 2)];
+}
+const joinCategory = (parent, sub) => sub ? `${parent}: ${sub}` : parent;
+function getIcon(category) {
+    if (EXTRA_ICONS[category]) return EXTRA_ICONS[category];
+    const [parent, sub] = splitCategory(category);
+    const group = EXPENSE_TREE[parent];
+    return group ? group.subs[sub] || group.icon : '💳';
+}
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ESCAPES[ch]);
 const option = (value, label = value) => `<option value="${esc(value)}">${esc(label)}</option>`;
@@ -65,6 +83,12 @@ const writeList = (key, list) => localStorage.setItem(key, JSON.stringify(list))
 function toDateInput(date) {
     const pad = n => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Час «як на годиннику», без поясу: інакше дата зсувається, коли пояс телефона й таблиці різні.
+function toWallClock(date) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${toDateInput(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 function parseTxDate(value) {
@@ -226,7 +250,7 @@ async function enableFaceId() {
 
 async function loginWithFaceId() {
     const saved = localStorage.getItem(STORE.passkey);
-    if (!saved) return alert('Спочатку увійди за PIN і увімкни Face ID у вкладці «Правила».');
+    if (!saved) return alert('Спочатку увійди за PIN і увімкни Face ID у вкладці «Безпека».');
     try {
         await navigator.credentials.get({
             publicKey: {
@@ -256,7 +280,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ===================== Дані та офлайн-черга =====================
 
-const state = { transactions: [], rules: [], balances: {}, tab: 'overview', subView: { type: null, name: null } };
+const state = { transactions: [], balances: {}, tab: 'overview', subView: { type: null, name: null, sub: null } };
 
 function updateSyncButton(label) {
     const waiting = readList(STORE.queue).length;
@@ -270,12 +294,10 @@ async function syncData() {
     try {
         const data = await api({ action: 'list' });
         state.transactions = data.transactions;
-        state.rules = data.rules || [];
         state.balances = data.balances;
         renderBalances(data.balance);
         renderTransactions();
         updateAnalytics();
-        renderRules();
         if (state.tab === 'sub-transactions') refreshSubView();
         updateSyncButton();
     } catch (error) {
@@ -365,7 +387,7 @@ window.addEventListener('online', () => flushQueue().finally(syncData));
 // ===================== Навігація =====================
 
 const VIEWS = ['overview', 'inbox', 'accounts', 'analytics', 'settings', 'sub-transactions'];
-const TAB_TITLES = { overview: 'Огляд', inbox: 'Inbox', accounts: 'Рахунки', analytics: 'Статистика', settings: 'Правила' };
+const TAB_TITLES = { overview: 'Огляд', inbox: 'Inbox', accounts: 'Рахунки', analytics: 'Статистика', settings: 'Безпека' };
 
 function switchTab(tab) {
     state.tab = tab;
@@ -408,7 +430,17 @@ function dayHeaderHtml(date, sum) {
     else if (date.toDateString() === yesterday.toDateString()) title = '<span class="text-base font-bold text-[#e2e4e9]">Вчора</span>';
     else title = `<div class="flex items-center gap-2"><span class="text-2xl font-normal text-[#e2e4e9]">${date.getDate()}</span><div class="flex flex-col"><span class="text-[13px] text-[#e2e4e9] leading-tight">${UK_DAYS[date.getDay()]}</span><span class="text-[11px] text-sumtext leading-tight">${UK_MONTHS[date.getMonth()]} ${date.getFullYear()}</span></div></div>`;
     const color = sum > 0 ? 'text-[#10b981]' : sum < 0 ? 'text-[#ef4444]' : 'text-sumtext';
-    return `<div class="flex justify-between items-end mb-2 mt-6 px-1 border-b border-[#1e2433] pb-2">${title}<div class="text-[15px] font-bold ${color}">${sum > 0 ? '+' : ''}${fmt(Math.abs(sum))}</div></div>`;
+    const total = sum === 0 ? '' : `${sum > 0 ? '+' : ''}${fmt(Math.abs(sum))}`;
+    return `<div class="flex justify-between items-end mb-2 mt-6 px-1 border-b border-[#1e2433] pb-2">${title}<div class="text-[15px] font-bold ${color}">${total}</div></div>`;
+}
+
+// Операція чекає на тебе, якщо ще не має суми в PLN або категорії.
+const needsReview = tx => INBOX_CATS.includes(tx.category) || Number(tx.amount) === 0;
+
+function amountText(tx) {
+    const uah = !Number(tx.amount) && String(tx.description).match(/\((-?\d+(?:\.\d+)?) UAH\)/);
+    if (uah) return `${Math.abs(Number(uah[1])).toFixed(2)} UAH`;
+    return (tx.type === 'Income' ? '+' : '') + fmt(Math.abs(tx.amount));
 }
 
 function txHtml(tx, isInbox) {
@@ -431,7 +463,7 @@ function txHtml(tx, isInbox) {
                 ${description}
             </div>
         </div>
-        <p class="font-bold text-[16px] tracking-tight shrink-0 ${color}">${isIncome ? '+' : ''}${fmt(Math.abs(tx.amount))}</p>
+        <p class="font-bold text-[16px] tracking-tight shrink-0 ${color}">${amountText(tx)}</p>
     </div>`;
 }
 
@@ -454,8 +486,8 @@ function renderList(list, containerId, { isInbox = false, emptyText = 'Нема�
 }
 
 function renderTransactions() {
-    const inbox = state.transactions.filter(tx => INBOX_CATS.includes(tx.category));
-    renderList(state.transactions.filter(tx => !INBOX_CATS.includes(tx.category)), 'transactions-container');
+    const inbox = state.transactions.filter(needsReview);
+    renderList(state.transactions.filter(tx => !needsReview(tx)), 'transactions-container');
     renderList(inbox, 'inbox-container', { isInbox: true, emptyText: 'Inbox порожній 🎉' });
     show($('inbox-badge'), inbox.length > 0);
 }
@@ -465,28 +497,55 @@ function showSubView(title, label, amount, list) {
     $('sub-header-title').textContent = title;
     $('sub-view-lbl').textContent = label;
     $('sub-view-balance').textContent = fmt(amount);
+    show($('sub-breakdown'), state.subView.type === 'category');
     renderList(list, 'sub-transactions-container');
 }
 
 function openAccountDetails(name) {
-    state.subView = { type: 'account', name };
+    state.subView = { type: 'account', name, sub: null };
     show($('btn-edit-balance'), true);
     show($('sub-header-placeholder'), false);
     showSubView(name, 'Поточний баланс', state.balances[name] || 0,
         state.transactions.filter(tx => tx.accountFrom === name || tx.accountTo === name));
 }
 
-function openCategoryDetails(category) {
-    state.subView = { type: 'category', name: category };
+function sumBy(list, keyOf) {
+    const totals = new Map();
+    list.forEach(tx => totals.set(keyOf(tx), (totals.get(keyOf(tx)) || 0) + Number(tx.amount)));
+    return [...totals].sort((a, b) => b[1] - a[1]);
+}
+const sumAmounts = list => list.reduce((sum, tx) => sum + Number(tx.amount), 0);
+const subName = tx => splitCategory(tx.category)[1] || NO_SUB;
+
+// Деталі категорії: зверху розбивка на підкатегорії, натискання на рядок фільтрує список.
+function openCategoryDetails(parent, sub = null) {
+    const inParent = expensesInPeriod().filter(tx => splitCategory(tx.category)[0] === parent);
+    const groups = sumBy(inParent, subName);
+    if (!groups.some(([name]) => name === sub)) sub = null;
+    state.subView = { type: 'category', name: parent, sub };
     show($('btn-edit-balance'), false);
     show($('sub-header-placeholder'), true);
-    const list = expensesInPeriod().filter(tx => (tx.category || 'Інше') === category);
-    showSubView(category, 'Витрати', list.reduce((sum, tx) => sum + Number(tx.amount), 0), list);
+    const total = sumAmounts(inParent);
+    const hasSubs = groups.some(([name]) => name !== NO_SUB);
+    $('sub-breakdown').innerHTML = !hasSubs ? '' : groups.map(([name, sum]) => {
+        const percent = total > 0 ? (sum / total) * 100 : 0;
+        const icon = getIcon(joinCategory(parent, name === NO_SUB ? '' : name));
+        return `
+        <div class="bg-[#151923] p-3 rounded-2xl cursor-pointer border ${name === sub ? 'border-sumblue' : 'border-transparent'} ${sub && name !== sub ? 'opacity-50' : ''}" data-sub="${esc(name)}">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-sm font-semibold text-white">${icon} ${esc(name)}</span>
+                <span class="text-sm font-bold text-white">${fmt(sum)} <span class="text-[11px] text-sumtext">${percent.toFixed(0)}%</span></span>
+            </div>
+            <div class="w-full bg-[#1c212b] rounded-full h-[5px]"><div class="h-[5px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(parent)}"></div></div>
+        </div>`;
+    }).join('');
+    const list = sub ? inParent.filter(tx => subName(tx) === sub) : inParent;
+    showSubView(sub ? `${parent} · ${sub}` : parent, 'Витрати', sumAmounts(list), list);
 }
 
 function refreshSubView() {
     if (state.subView.type === 'account') openAccountDetails(state.subView.name);
-    else openCategoryDetails(state.subView.name);
+    else openCategoryDetails(state.subView.name, state.subView.sub);
 }
 
 // ===================== Корекція балансу =====================
@@ -504,36 +563,12 @@ function saveNewBalance() {
     const diff = round2(target - (state.balances[name] || 0));
     const close = () => show($('balance-modal'), false);
     if (diff === 0) return close();
+    if (!onlineOnly()) return;
     runAction($('btn-save-balance'), () => addTransaction({
-        source: 'pwa', type: diff > 0 ? 'Income' : 'Expense', date: new Date().toISOString(), amount: Math.abs(diff),
+        source: 'pwa', type: diff > 0 ? 'Income' : 'Expense', date: toWallClock(new Date()), amount: Math.abs(diff),
         accountFrom: diff < 0 ? name : '', accountTo: diff > 0 ? name : '',
         category: 'Корекція', description: 'Корекція балансу'
     }), close);
-}
-
-// ===================== Правила =====================
-
-function renderRules() {
-    $('rule-category').innerHTML = EXPENSE_CATS.map(c => option(c)).join('');
-    $('rules-container').innerHTML = state.rules.length ? state.rules.map(rule => `
-        <div class="flex justify-between items-center bg-sumbg p-3 rounded-xl border border-[#2a2f3a]">
-            <div class="flex flex-col"><span class="text-sm font-bold text-white">${esc(rule.keyword)}</span><span class="text-[10px] font-semibold text-sumblue uppercase tracking-widest mt-1">${esc(rule.category)}</span></div>
-            <button data-delete-rule="${esc(rule.keyword)}" class="text-red-400 font-bold p-2 active:scale-90">✕</button>
-        </div>`).join('') : '<p class="text-xs text-sumtext text-center">Правил ще немає.</p>';
-}
-
-function addRule() {
-    const keyword = $('rule-keyword').value.toLowerCase().trim();
-    if (!keyword) return alert('Введіть ключове слово');
-    if (!onlineOnly()) return;
-    runAction($('btn-add-rule'), () => api({ action: 'addRule', keyword, category: $('rule-category').value }),
-        () => { $('rule-keyword').value = ''; });
-}
-
-function deleteRule(button) {
-    const keyword = button.dataset.deleteRule;
-    if (!confirm(`Видалити правило для "${keyword}"?`) || !onlineOnly()) return;
-    runAction(button, () => api({ action: 'deleteRule', keyword }), () => {});
 }
 
 // ===================== Форма операції =====================
@@ -545,6 +580,35 @@ function selectValue(select, value) {
     if (!value) return;
     if (![...select.options].some(o => o.value === value)) select.insertAdjacentHTML('afterbegin', option(value));
     select.value = value;
+}
+
+const parentOptions = () => Object.keys(EXPENSE_TREE).map(name => option(name, `${EXPENSE_TREE[name].icon} ${name}`)).join('');
+
+function fillSubcategories(selected) {
+    const group = form.type === 'Expense' ? EXPENSE_TREE[$('form-acc2').value] : null;
+    const subs = group ? Object.keys(group.subs) : [];
+    $('form-sub').innerHTML = subs.map(name => option(name, `${group.subs[name]} ${name}`)).join('') + option('', 'Без підкатегорії');
+    if (selected) selectValue($('form-sub'), selected);
+    else if (selected === '') $('form-sub').value = '';
+    show($('sub-row'), subs.length > 0 || Boolean(selected));
+}
+
+function selectCategory(category) {
+    if (form.type !== 'Expense') return selectValue($('form-acc2'), category);
+    const [parent, sub] = splitCategory(category);
+    selectValue($('form-acc2'), parent);
+    fillSubcategories(sub);
+}
+
+const formCategory = () => form.type === 'Expense' ? joinCategory($('form-acc2').value, $('form-sub').value) : $('form-acc2').value;
+
+// Список для спліту: одразу «категорія + підкатегорія» в одному випадному меню.
+function splitCategoryOptions() {
+    return Object.entries(EXPENSE_TREE).map(([parent, group]) => {
+        const subs = Object.keys(group.subs);
+        if (!subs.length) return option(parent, `${group.icon} ${parent}`);
+        return `<optgroup label="${esc(parent)}">${subs.map(sub => option(joinCategory(parent, sub), `${group.subs[sub]} ${sub}`)).join('')}${option(parent, `${group.icon} ${parent} (загально)`)}</optgroup>`;
+    }).join('');
 }
 
 function setFormType(type) {
@@ -561,9 +625,10 @@ function setFormType(type) {
     $('lbl-form-acc2').textContent = isTransfer ? 'На рахунок' : 'Категорія';
     $('form-acc1').innerHTML = accountOptions(isTransfer ? Object.keys(ACCOUNTS) : SPENDING_ACCOUNTS);
     $('form-acc2').innerHTML = isTransfer ? accountOptions(Object.keys(ACCOUNTS))
-        : (type === 'Income' ? INCOME_CATS : EXPENSE_CATS).map(c => option(c)).join('');
+        : type === 'Income' ? INCOME_CATS.map(c => option(c)).join('') : parentOptions();
     if (isTransfer) $('form-acc2').value = 'Скарбничка';
-    show($('split-module'), type === 'Expense' && Boolean(form.editing));
+    fillSubcategories();
+    show($('split-module'), type === 'Expense' && Number(form.editing?.amount) > 0);
 }
 
 function resetSplit() {
@@ -581,12 +646,14 @@ function openTxModal(id) {
     show($('btn-delete-tx'), Boolean(tx));
     $('form-amount').value = tx ? tx.amount || '' : '';
     $('form-desc').value = tx ? tx.description : '';
+    $('form-date').max = toDateInput(new Date());
     $('form-date').value = toDateInput(tx ? parseTxDate(tx.date) : new Date());
     resetSplit();
     setFormType(tx ? tx.type : 'Expense');
     if (tx) {
         selectValue($('form-acc1'), tx.type === 'Income' ? tx.accountTo : tx.accountFrom);
-        selectValue($('form-acc2'), tx.type === 'Transfer' ? tx.accountTo : tx.category);
+        if (tx.type === 'Transfer') selectValue($('form-acc2'), tx.accountTo);
+        else selectCategory(tx.category);
     }
     show($('tx-modal'), true);
 }
@@ -605,7 +672,7 @@ function toggleSplitMode() {
 function addSplitRow() {
     const row = document.createElement('div');
     row.className = 'flex gap-2 items-center bg-[#1c212b] p-2 rounded-xl border border-[#2a2f3a]';
-    row.innerHTML = `<input type="number" inputmode="decimal" placeholder="Сума" class="w-24 bg-sumbg rounded-lg border border-[#2a2f3a] px-3 py-2 text-sm text-white font-bold split-amount focus:outline-none focus:border-sumblue"><select class="flex-1 bg-sumbg rounded-lg border border-[#2a2f3a] px-2 py-2 text-xs font-semibold text-white split-cat appearance-none focus:outline-none">${EXPENSE_CATS.map(c => option(c)).join('')}</select><button type="button" class="text-red-400 font-black px-3">✕</button>`;
+    row.innerHTML = `<input type="number" inputmode="decimal" placeholder="Сума" class="w-24 bg-sumbg rounded-lg border border-[#2a2f3a] px-3 py-2 text-sm text-white font-bold split-amount focus:outline-none focus:border-sumblue"><select class="flex-1 bg-sumbg rounded-lg border border-[#2a2f3a] px-2 py-2 text-xs font-semibold text-white split-cat appearance-none focus:outline-none">${splitCategoryOptions()}</select><button type="button" class="text-red-400 font-black px-3">✕</button>`;
     row.querySelector('button').onclick = () => row.remove();
     $('split-container').appendChild(row);
 }
@@ -644,14 +711,14 @@ function submitTx() {
         source: 'pwa', type: form.type, amount, description: $('form-desc').value,
         accountFrom: form.type === 'Income' ? '' : first,
         accountTo: form.type === 'Income' ? first : form.type === 'Transfer' ? second : '',
-        category: form.type === 'Transfer' ? 'Переказ' : second
+        category: form.type === 'Transfer' ? 'Переказ' : formCategory()
     };
     const editing = form.editing;
     if (!editing) {
-        return runAction($('btn-submit-tx'), () => addTransaction({ ...payload, date: formDate().toISOString() }), closeTxModal);
+        return runAction($('btn-submit-tx'), () => addTransaction({ ...payload, date: toWallClock(formDate()) }), closeTxModal);
     }
     if (!onlineOnly()) return;
-    if ($('form-date').value !== toDateInput(parseTxDate(editing.date))) payload.date = formDate().toISOString();
+    if ($('form-date').value !== toDateInput(parseTxDate(editing.date))) payload.date = toWallClock(formDate());
     runAction($('btn-submit-tx'), () => api({ ...payload, action: 'edit', id: editing.id }), closeTxModal);
 }
 
@@ -664,10 +731,7 @@ function deleteTx() {
 
 const analytics = { chart: null, period: 'month', offset: 0, excluded: new Set(), total: 0 };
 
-function categoryColor(category) {
-    if (!CAT_COLORS[category]) CAT_COLORS[category] = BASE_COLORS[Object.keys(CAT_COLORS).length % BASE_COLORS.length];
-    return CAT_COLORS[category];
-}
+const categoryColor = parent => (EXPENSE_TREE[parent] || EXPENSE_TREE['Інше']).color;
 
 function toggleDateInputs(id) {
     ['custom-date-inputs', 'single-date-inputs'].forEach(other => {
@@ -688,8 +752,22 @@ function setPeriodType(type) {
     updateAnalytics();
 }
 
+const isFixedPeriod = () => analytics.period === 'all' || analytics.period === 'custom';
+
+// Уперед можна гортати лише доти, доки не дійдеш до поточного періоду.
+function canGoForward() {
+    if (isFixedPeriod()) return false;
+    if (analytics.period === 'single_day') return toDateInput(getPeriodRange().start) < toDateInput(new Date());
+    return analytics.offset < 0;
+}
+
+function openPeriodModal() {
+    ['date-start', 'date-end', 'date-single'].forEach(id => { $(id).max = toDateInput(new Date()); });
+    show($('period-modal'), true);
+}
+
 function changePeriodOffset(direction) {
-    if (analytics.period === 'all' || analytics.period === 'custom') return;
+    if (isFixedPeriod() || (direction > 0 && !canGoForward())) return;
     analytics.offset += direction;
     updateAnalytics();
 }
@@ -722,13 +800,16 @@ function getPeriodRange() {
             const value = $('date-single').value;
             const start = value ? dayStart(value) : new Date(y, m, d);
             start.setDate(start.getDate() + offset);
+            if (start > now) start.setTime(new Date(y, m, d).getTime());
             return { start, end: dayEnd(start), label: `${longDate(start)} ${start.getFullYear()}` };
         }
         case 'custom': {
-            const from = $('date-start').value;
-            const to = $('date-end').value;
-            const start = from ? dayStart(from) : new Date(2000, 0, 1);
-            const end = dayEnd(to ? dayStart(to) : now);
+            const today = toDateInput(now);
+            const clamp = value => value > today ? today : value;
+            let [from, to] = [clamp($('date-start').value || '2000-01-01'), clamp($('date-end').value || today)];
+            if (from > to) [from, to] = [to, from];
+            const start = dayStart(from);
+            const end = dayEnd(dayStart(to));
             return { start, end, label: `${shortDate(start)} - ${shortDate(end)}` };
         }
         default: {
@@ -803,15 +884,11 @@ function categoryHtml(category, sum) {
 function updateAnalytics() {
     const range = getPeriodRange();
     $('period-label').textContent = range.label;
-    const fixed = analytics.period === 'all' || analytics.period === 'custom';
-    $('btn-period-prev').style.opacity = $('btn-period-next').style.opacity = fixed ? '0.3' : '1';
+    $('btn-period-prev').disabled = isFixedPeriod();
+    $('btn-period-next').disabled = !canGoForward();
+    ['btn-period-prev', 'btn-period-next'].forEach(id => { $(id).style.opacity = $(id).disabled ? '0.3' : '1'; });
 
-    const totals = {};
-    expensesInPeriod().forEach(tx => {
-        const category = tx.category || 'Інше';
-        totals[category] = (totals[category] || 0) + Number(tx.amount);
-    });
-    const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+    const sorted = sumBy(expensesInPeriod(), tx => splitCategory(tx.category)[0]);
     const active = sorted.filter(([category]) => !analytics.excluded.has(category));
     analytics.total = active.reduce((sum, [, value]) => sum + value, 0);
 
@@ -832,8 +909,8 @@ document.addEventListener('click', event => {
     const target = event.target;
     const tx = target.closest('[data-tx]');
     if (tx) return openTxModal(tx.dataset.tx);
-    const rule = target.closest('[data-delete-rule]');
-    if (rule) return deleteRule(rule);
+    const sub = target.closest('[data-sub]');
+    if (sub) return openCategoryDetails(state.subView.name, sub.dataset.sub === state.subView.sub ? null : sub.dataset.sub);
     const category = target.closest('[data-category]');
     if (category) {
         return target.closest('[data-toggle-category]') ? toggleCategory(category.dataset.category) : openCategoryDetails(category.dataset.category);
@@ -845,6 +922,7 @@ $('btn-add-modal').onclick = () => openTxModal(null);
 $('btn-submit-tx').onclick = submitTx;
 $('btn-delete-tx').onclick = deleteTx;
 $('btn-setup').onclick = saveSetup;
+$('form-acc2').onchange = () => fillSubcategories();
 
 buildNumpad();
 showAuthScreen();

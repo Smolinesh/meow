@@ -4,7 +4,9 @@
  * Секретів у цьому файлі немає: вони лежать у Script Properties.
  *   APP_TOKEN         — ключ доступу застосунку (створює setupSecrets)
  *   MONO_HOOK_SECRET  — секрет в адресі вебхука Monobank (створює setupSecrets)
- *   MONO_TOKEN        — токен Monobank API (вносиш вручну, потрібен лише для setMonobankWebhook)
+ *   MONO_TOKEN        — токен Monobank API (вносиш вручну; для setMonobankWebhook і syncMonoAccounts)
+ *   MONO_CARD_IDS,
+ *   MONO_JAR_IDS      — списки карток і банок (створює syncMonoAccounts)
  *   WEBAPP_URL        — адреса деплою …/exec (вносиш вручну, потрібна лише для setMonobankWebhook)
  */
 
@@ -13,6 +15,80 @@ const RULES_SHEET = 'Rules';
 const ACCOUNTS = ['PKO', 'Monobank', 'Готівка', 'Скарбничка'];
 const TYPES = ['Expense', 'Income', 'Transfer'];
 const CAT_PENDING = '⚠️ Очікує конвертації';
+const CAT_UNKNOWN = 'Нерозподілене';
+const CAT_SAVINGS = 'Заощадження: Банки';
+
+// Старі назви категорій показуємо під новими; самі рядки в таблиці не переписуються.
+const CATEGORY_ALIASES = {
+  'Трансп: Гром.': 'Транспорт: Громадський',
+  'Трансп: Таксі': 'Транспорт: Таксі',
+  'Трансп: Машина': 'Транспорт: Машина',
+  'Техніка': 'Речі: Техніка'
+};
+
+// ---------- Правила автокатегоризації ----------
+// [категорія, початки слів, слова лише цілком]. Порядок має значення: перший збіг перемагає.
+// Власні правила можна додавати в аркуш Rules (слово → категорія), вони важливіші за ці.
+
+const MERCHANT_RULES = [
+  [CAT_SAVINGS, 'на банку|з банки|поповнення банки|зняття з банки', ''],
+  ['Їжа: Доставка', 'glovo|wolt|pyszne|uber\\W{0,3}eats|bolt\\W{0,3}food', ''],
+  ['Їжа: Магазини', 'lidl|лідл|biedronka|jmp s\\.a|zabka|żabka|carrefour|auchan|kaufland|stokrotka|delikatesy|lewiatan|u jedrusia|katarzyna meus|automatspec|jacek zagdanski|сільпо|silpo|novus', 'tik|aldi|netto|dino|атб'],
+  ['Їжа: Ресторани', 'mcdonald|kfc|burger king|restauracja|kebab|pizz|sushi|bistro|bar mleczny|subway', ''],
+  ['Їжа: Кафе і снеки', 'starbucks|costa coffee|cafe|kawiarnia|piekarnia|cukiernia|lodziarnia', ''],
+  ['Транспорт: Поїзди', 'koleje|intercity|polregio|flixbus|укрзаліз', 'pkp'],
+  ['Транспорт: Громадський', 'jakdojade|unicard|skycash|mobilet', 'mpk|ztm'],
+  ['Транспорт: Таксі', 'freenow', 'uber|ubr|bolt'],
+  ['Транспорт: Машина', 'orlen|circle k|parking', 'shell|bp'],
+  ['Житло: Оренда', 'm works|czynsz|оренда', ''],
+  ['Житло: Комуналка', 'tauron|pgnig|wodociag', 'mpec'],
+  ['Житло: Меблі і декор', 'jysk|ikea', ''],
+  ['Житло: Побут', 'tedi|pepco|dm.drogerie', 'action|dm'],
+  ['Догляд: Косметика', 'rossmann|hebe|notino', ''],
+  ['Догляд: Салон', 'salon beauty|barber|fryzjer', ''],
+  ['Здоров\'я: Аптека', 'apteka|аптек', 'doz'],
+  ['Здоров\'я: Лікарі', 'medicover|luxmed|lux med|przychodnia', ''],
+  ['Підписки: Сервіси', 'claude|anthropic|openai|chatgpt|apple|google|youtube|spotify|netflix', ''],
+  ['Підписки: Зв\'язок', 't.mobile|київстар|kyivstar|lifecell|vodafone', 'play|orange'],
+  ['Розваги: Ігри', 'supercell|fs \\*supercell|playstation|xbox|epic games|riot|pubg|пабг', 'steam'],
+  ['Розваги: Бари і клуби', 'shakers', 'pub'],
+  ['Розваги: Події', 'cinema city|multikino|ticketmaster|ebilet', 'kino'],
+  ['Речі: Одяг', 'sinsay|reserved|cropp|h&m|decathlon|deichmann|half price', 'zara|ccc'],
+  ['Речі: Техніка', 'media expert|rtv euro|media markt|x.kom', ''],
+  ['Освіта: Курси', 'buki|duolingo|udemy|coursera', ''],
+  ['Фінанси: Страхування', 'rankom|ubezpiecz|страхув', ''],
+  ['Дрібниці', 'empik|photoaid|isic|www isic', '']
+];
+
+// Запасний варіант: код типу торговця (MCC), який надсилає банк.
+const MCC_RULES = {
+  'Їжа: Магазини': [5297, 5298, 5300, 5311, 5331, 5399, 5411, 5412, 5422, 5451, 5499, 5921],
+  'Їжа: Ресторани': [5811, 5812, 5814],
+  'Їжа: Кафе і снеки': [5441, 5462],
+  'Транспорт: Громадський': [4111, 4131],
+  'Транспорт: Поїзди': [4011, 4112],
+  'Транспорт: Таксі': [4121],
+  'Транспорт: Машина': [5541, 5542, 5983, 7523, 7538, 7542],
+  'Житло: Комуналка': [4900],
+  'Житло: Побут': [5200, 5251, 5719],
+  'Житло: Меблі і декор': [5712, 5713, 5714],
+  'Підписки: Зв\'язок': [4812, 4814],
+  'Підписки: Сервіси': [4899, 5815, 5817, 5818, 5968],
+  'Розваги: Ігри': [5816, 7993, 7994],
+  'Розваги: Бари і клуби': [5813],
+  'Розваги: Події': [7832, 7922, 7991, 7996, 7999],
+  'Догляд: Косметика': [5977],
+  'Догляд: Салон': [7230, 7298],
+  'Здоров\'я: Аптека': [5122, 5912],
+  'Здоров\'я: Лікарі': [8011, 8021, 8031, 8041, 8042, 8043, 8049, 8050, 8062, 8071, 8099],
+  'Речі: Одяг': [5611, 5621, 5631, 5641, 5651, 5655, 5661, 5691, 5699, 5941],
+  'Речі: Техніка': [5045, 5732, 5734, 5946],
+  'Освіта: Курси': [8211, 8220, 8241, 8244, 8249, 8299],
+  'Фінанси: Страхування': [6300],
+  'Дрібниці': [5942, 5943, 5944, 5945, 5947, 5992, 5994],
+  'Фінанси: Перекази людям': [4829]
+};
+const MCC_CASH = [6010, 6011];
 
 // ---------- Точки входу ----------
 
@@ -43,8 +119,6 @@ function doPost(e) {
 
 function handleAction_(p) {
   switch (p.action) {
-    case 'addRule': return addRule_(p);
-    case 'deleteRule': return deleteRule_(p);
     case 'delete': return deleteTx_(p);
     case 'edit': return editTx_(p);
     case 'split': return splitTx_(p);
@@ -85,7 +159,7 @@ function readAll_() {
       id: String(row[0]),
       date: isDate ? Utilities.formatDate(row[1], Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss") : String(row[1]),
       type: type, amount: amount, accountFrom: from, accountTo: to,
-      category: String(row[6]), description: String(row[7]),
+      category: normalizeCategory_(row[6]), description: String(row[7]),
       time: (isDate ? row[1] : new Date(row[1])).getTime() || 0
     };
   });
@@ -93,33 +167,7 @@ function readAll_() {
   transactions.sort(function (a, b) { return b.time - a.time; });
   transactions.forEach(function (tx) { delete tx.time; });
 
-  const rulesSheet = spreadsheet_().getSheetByName(RULES_SHEET);
-  const rules = !rulesSheet ? [] : rulesSheet.getDataRange().getValues().slice(1)
-    .filter(function (row) { return row[0]; })
-    .map(function (row) { return { keyword: String(row[0]), category: String(row[1]) }; });
-
-  return { balance: total.toFixed(2), balances: balances, transactions: transactions, rules: rules };
-}
-
-// ---------- Правила ----------
-
-function addRule_(p) {
-  const keyword = requireText_(p.keyword, 'keyword', 100).toLowerCase();
-  const category = requireText_(p.category, 'category', 60);
-  rulesSheet_().appendRow([safeCell_(keyword), safeCell_(category)]);
-  return ok_();
-}
-
-function deleteRule_(p) {
-  const sheet = rulesSheet_();
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][0]) === String(p.keyword)) {
-      sheet.deleteRow(i + 1);
-      return ok_();
-    }
-  }
-  throw new Error('invalid_rule_not_found');
+  return { balance: total.toFixed(2), balances: balances, transactions: transactions };
 }
 
 // ---------- Операції ----------
@@ -131,21 +179,162 @@ function addFromApp_(p) {
   return appendOnce_([
     id, requireDate_(p.date), type, requirePositive_(p.amount),
     accounts.from, accounts.to,
-    requireText_(p.category || 'Інше', 'category', 60), text_(p.description, 500)
+    requireCategory_(p.category || 'Інше'), text_(p.description, 500)
   ]);
 }
 
+// ---------- Monobank ----------
+
 // Сума в PLN лишається 0, доки ти не внесеш її вручну через Inbox.
 function addMonobank_(p) {
-  const item = p.type === 'StatementItem' && p.data && p.data.statementItem;
+  const data = p.type === 'StatementItem' && p.data;
+  const item = data && data.statementItem;
   if (!item || !item.id || !isFinite(item.amount) || !isFinite(item.time)) throw new Error('invalid_webhook');
+
+  // Рух по банці дублює операцію з картки, тому записуємо тільки сторону картки.
+  if (isJarAccount_(data.account)) {
+    rememberJarMove_(item);
+    return ok_({ skipped: 'jar' });
+  }
+
   const uah = item.amount / 100;
   const isExpense = uah < 0;
+  const name = text_(item.description || 'Монобанк', 300);
+  const comment = text_(item.comment, 150);
+  const isCash = isExpense && MCC_CASH.indexOf(item.mcc) !== -1;
+  const type = isCash ? 'Transfer' : isExpense ? 'Expense' : 'Income';
+  let category = 'Переказ';
+  if (!isCash) category = isJarMirror_(item) ? CAT_SAVINGS : categorize_(name, comment, type, item.mcc);
+
   return appendOnce_([
-    String(item.id), new Date(item.time * 1000), isExpense ? 'Expense' : 'Income', 0,
-    isExpense ? 'Monobank' : '', isExpense ? '' : 'Monobank',
-    CAT_PENDING, text_(item.description || 'Монобанк', 300) + ' (' + uah + ' UAH)'
+    String(item.id), new Date(item.time * 1000), type, 0,
+    isExpense ? 'Monobank' : '', isCash ? 'Готівка' : isExpense ? '' : 'Monobank',
+    category, name + ' (' + uah + ' UAH)' + (comment ? ' ' + comment : '')
   ]);
+}
+
+// Порядок: банка → твій аркуш Rules → як ти категоризував цього торговця раніше → вбудовані правила → MCC.
+function categorize_(name, comment, type, mcc) {
+  const text = (name + ' ' + comment).toLowerCase();
+  const builtIn = matchBuiltIn_(text);
+  // Банки й доставка («Uber Eats») точніші за загальні слова на кшталт «uber».
+  if (builtIn === CAT_SAVINGS || builtIn === 'Їжа: Доставка') return builtIn;
+
+  // Якщо твоя відповідь загальна («Підписки»), а вбудована точніша («Підписки: Зв'язок»), беремо точнішу.
+  const refine = function (category) {
+    return builtIn && builtIn.indexOf(category + ': ') === 0 ? builtIn : category;
+  };
+
+  if (type === 'Expense') {
+    const own = matchOwnRule_(text);
+    if (own) return refine(own);
+  }
+  const learned = learnedCategory_(name, type);
+  if (learned) return refine(learned);
+
+  if (type === 'Income') {
+    if (/кешбек|кешбэк|відсотк/.test(text)) return 'Відсотки';
+    if (/скасування|повернення|refund/.test(text)) return 'Повернення';
+    if (/^від:/.test(text)) return 'Переказ';
+    return 'Інше';
+  }
+  if (builtIn) return builtIn;
+  const byMcc = Object.keys(MCC_RULES).filter(function (c) { return MCC_RULES[c].indexOf(mcc) !== -1; })[0];
+  return byMcc || CAT_UNKNOWN;
+}
+
+const LETTERS = 'a-z0-9а-яіїєґąćęłńóśźż';
+
+function wordRegex_(starts, whole) {
+  const parts = [];
+  if (starts) parts.push('(?:' + starts + ')');
+  if (whole) parts.push('(?:' + whole + ')(?![' + LETTERS + '])');
+  return new RegExp('(?:^|[^' + LETTERS + '])(?:' + parts.join('|') + ')');
+}
+
+function matchBuiltIn_(text) {
+  for (let i = 0; i < MERCHANT_RULES.length; i++) {
+    const rule = MERCHANT_RULES[i];
+    if (wordRegex_(rule[1], rule[2]).test(text)) return rule[0];
+  }
+  return '';
+}
+
+function matchOwnRule_(text) {
+  const sheet = spreadsheet_().getSheetByName(RULES_SHEET);
+  if (!sheet) return '';
+  const rows = sheet.getDataRange().getValues().slice(1);
+  for (let i = 0; i < rows.length; i++) {
+    const keyword = String(rows[i][0]).trim().toLowerCase();
+    if (!keyword || !rows[i][1]) continue;
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Короткі слова (до 4 літер) мають збігатися цілком, щоб «play» не ловило «playstation».
+    const regex = keyword.length <= 4 ? wordRegex_('', escaped) : wordRegex_(escaped, '');
+    if (regex.test(text)) return normalizeCategory_(rows[i][1]);
+  }
+  return '';
+}
+
+function merchantKey_(description) {
+  return String(description).toLowerCase().split(' (')[0].trim();
+}
+
+// Найчастіша категорія серед 5 останніх підтверджених операцій із тією самою назвою.
+function learnedCategory_(name, type) {
+  const key = merchantKey_(name);
+  if (!key) return '';
+  const ignored = [CAT_PENDING, CAT_UNKNOWN, 'Корекція', ''];
+  const rows = txSheet_().getDataRange().getValues();
+  const recent = [];
+  for (let i = rows.length - 1; i > 0 && recent.length < 5; i--) {
+    const category = normalizeCategory_(rows[i][6]);
+    if (rows[i][2] === type && toNumber_(rows[i][3]) > 0 && ignored.indexOf(category) === -1 &&
+        merchantKey_(rows[i][7]) === key) recent.push(category);
+  }
+  const count = function (c) { return recent.filter(function (x) { return x === c; }).length; };
+  return recent.reduce(function (best, c) { return !best || count(c) > count(best) ? c : best; }, '');
+}
+
+function listProperty_(name) {
+  return String(PropertiesService.getScriptProperties().getProperty(name) || '').split(',').filter(Boolean);
+}
+
+function isJarAccount_(accountId) {
+  if (!accountId) return false;
+  if (listProperty_('MONO_JAR_IDS').indexOf(accountId) !== -1) return true;
+  if (listProperty_('MONO_CARD_IDS').indexOf(accountId) !== -1) return false;
+  // Невідомий рахунок (нова банка чи картка): оновлюємо списки, якщо токен ще є.
+  const cache = CacheService.getScriptCache();
+  if (!PropertiesService.getScriptProperties().getProperty('MONO_TOKEN') || cache.get('mono-sync')) return false;
+  cache.put('mono-sync', '1', 90);
+  try { syncMonoAccounts(); } catch (error) { console.error(error); return false; }
+  return listProperty_('MONO_JAR_IDS').indexOf(accountId) !== -1;
+}
+
+// Позначаємо операцію картки, що відповідає руху по банці, як «Заощадження».
+// Сторони можуть прийти в будь-якому порядку.
+function rememberJarMove_(item) {
+  const cardCents = -item.amount;
+  CacheService.getScriptCache().put('jar:' + item.time + ':' + cardCents, '1', 21600);
+  const sheet = txSheet_();
+  const rows = sheet.getDataRange().getValues();
+  const amountText = '(' + cardCents / 100 + ' UAH)';
+  for (let i = rows.length - 1; i > 0 && i > rows.length - 20; i--) {
+    const row = rows[i];
+    if (row[2] !== 'Transfer' && toNumber_(row[3]) === 0 && String(row[7]).indexOf(amountText) !== -1 &&
+        row[1] instanceof Date && Math.abs(row[1].getTime() / 1000 - item.time) <= 3) {
+      sheet.getRange(i + 1, 7, 1, 1).setValues([[CAT_SAVINGS]]);
+      return;
+    }
+  }
+}
+
+function isJarMirror_(item) {
+  const cache = CacheService.getScriptCache();
+  for (let shift = -3; shift <= 3; shift++) {
+    if (cache.get('jar:' + (item.time + shift) + ':' + item.amount)) return true;
+  }
+  return false;
 }
 
 function deleteTx_(p) {
@@ -168,7 +357,7 @@ function editTx_(p) {
     row[4] = accounts.from;
     row[5] = accounts.to;
   }
-  if (p.category !== undefined) row[6] = requireText_(p.category, 'category', 60);
+  if (p.category !== undefined) row[6] = requireCategory_(p.category);
   if (p.description !== undefined) row[7] = text_(p.description, 500);
 
   found.sheet.getRange(found.rowNumber, 1, 1, 8).setValues([row.map(safeCell_)]);
@@ -185,7 +374,7 @@ function splitTx_(p) {
   const rows = splits.map(function (s) {
     return [
       Utilities.getUuid(), orig[1], orig[2], requirePositive_(s.amount), orig[4], orig[5],
-      requireText_(s.category, 'category', 60), text_(s.description || orig[7], 500)
+      requireCategory_(s.category), text_(s.description || orig[7], 500)
     ];
   });
   const cents = function (value) { return Math.round(value * 100); };
@@ -245,6 +434,15 @@ function requireAccounts_(type, from, to) {
   return result;
 }
 
+function normalizeCategory_(value) {
+  const name = String(value === undefined || value === null ? '' : value);
+  return Object.prototype.hasOwnProperty.call(CATEGORY_ALIASES, name) ? CATEGORY_ALIASES[name] : name;
+}
+
+function requireCategory_(value) {
+  return normalizeCategory_(requireText_(value, 'category', 60));
+}
+
 function requireDate_(value) {
   const date = value ? new Date(value) : new Date();
   if (isNaN(date.getTime())) throw new Error('invalid_date');
@@ -287,9 +485,6 @@ function withLock_(fn) {
 
 function spreadsheet_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 function txSheet_() { return spreadsheet_().getSheetByName(TX_SHEET); }
-function rulesSheet_() {
-  return spreadsheet_().getSheetByName(RULES_SHEET) || spreadsheet_().insertSheet(RULES_SHEET);
-}
 
 function ok_(data) { return json_(Object.assign({ status: 'success' }, data)); }
 function fail_(message) { return json_({ status: 'error', message: message }); }
@@ -326,4 +521,25 @@ function setMonobankWebhook() {
     muteHttpExceptions: true
   });
   Logger.log(response.getResponseCode() + ' ' + response.getContentText());
+}
+
+/** Запам'ятовує, які рахунки Monobank є картками, а які банками. Потрібен MONO_TOKEN. */
+function syncMonoAccounts() {
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('MONO_TOKEN');
+  if (!token) throw new Error('Заповни MONO_TOKEN у властивостях сценарію');
+  const response = UrlFetchApp.fetch('https://api.monobank.ua/personal/client-info', {
+    headers: { 'X-Token': token },
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() !== 200) {
+    throw new Error('Monobank: ' + response.getResponseCode() + ' ' + response.getContentText());
+  }
+  const info = JSON.parse(response.getContentText());
+  const ids = function (list) { return (list || []).map(function (x) { return x.id; }); };
+  const cards = ids(info.accounts);
+  const jars = ids(info.jars);
+  props.setProperty('MONO_CARD_IDS', cards.join(','));
+  props.setProperty('MONO_JAR_IDS', jars.join(','));
+  Logger.log('Карток і рахунків: ' + cards.length + ', банок: ' + jars.length);
 }

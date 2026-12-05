@@ -4,13 +4,13 @@
 // Підрахунки лежать в invest-math.js, завантаження даних і досягнення — у capital.js.
 
 const ASSET_CLASS_UI = {
-    cash: { label: 'Готівка', icon: '💵' },
-    account: { label: 'Рахунок', icon: '🏦' },
-    bond: { label: 'Облігації', icon: '📜' },
-    etf: { label: 'ETF / фонд', icon: '📊' },
-    stock: { label: 'Акція', icon: '📈' },
-    crypto: { label: 'Крипта', icon: '🪙' },
-    other: { label: 'Інше', icon: '📦' }
+    cash: { label: 'Готівка', icon: 'cash', color: '#23854c' },
+    account: { label: 'Рахунок', icon: 'bank', color: '#2b57a8' },
+    bond: { label: 'Облігації', icon: 'paper', color: '#6d727c' },
+    etf: { label: 'ETF / фонд', icon: 'trend', color: '#4a63cf' },
+    stock: { label: 'Акція', icon: 'trend', color: '#8855cc' },
+    crypto: { label: 'Крипта', icon: 'coin', color: '#d6701a' },
+    other: { label: 'Інше', icon: 'box', color: '#6d727c' }
 };
 const CURRENCIES = ['PLN', 'USD', 'EUR', 'UAH', 'GBP', 'CHF'];
 const PRICE_SOURCE = { live: 'біржова ціна', last: 'остання відома ціна', manual: 'ціна вручну', cost: 'ціни немає, рахую за купівлею', unit: '' };
@@ -18,12 +18,12 @@ const COINS = ['BTC', 'ETH', 'SOL'];
 const NEW_ASSET = '+';
 
 const SECTION_UI = {
-    crypto: { tab: 'inv-crypto', title: 'Крипта', icon: '🪙', color: '#f5a623', classes: ['crypto'], free: 'Вільні на біржі', to: 'на біржу', from: 'з біржі', held: 'Монети', newOne: '＋ Нова монета', currency: 'USD' },
-    stocks: { tab: 'inv-stocks', title: 'Акції', icon: '📊', color: '#2d63f5', classes: ['etf', 'stock', 'other'], free: 'Вільні в брокера', to: 'брокеру', from: 'від брокера', held: 'Папери', newOne: '＋ Новий папір', currency: 'PLN' }
+    crypto: { tab: 'inv-crypto', title: 'Крипта', icon: 'coin', color: '#d6701a', classes: ['crypto'], free: 'Вільні на біржі', to: 'на біржу', from: 'з біржі', held: 'Монети', newOne: '＋ Нова монета', currency: 'USD' },
+    stocks: { tab: 'inv-stocks', title: 'Акції', icon: 'trend', color: '#4a63cf', classes: ['etf', 'stock', 'other'], free: 'Вільні в брокера', to: 'брокеру', from: 'від брокера', held: 'Папери', newOne: '＋ Новий папір', currency: 'PLN' }
 };
 const STOCK_GROUPS = { etf: 'ETF і фонди', stock: 'Акції', other: 'Інше' };
-const PIE_COLORS = ['#f5a623', '#2d63f5', '#10b981', '#8b5cf6', '#ec4899', '#14b8a6', '#ef4444', '#a3e635', '#fb7185', '#64748b'];
-const INVESTED_COLOR = '#c7ccd8';
+const PIE_COLORS = ['#4a63cf', '#d6701a', '#138a7a', '#8855cc', '#cf4283', '#a3760a', '#1f86b8', '#d0443a', '#8a6850', '#727780'];
+const INVESTED_COLOR = '#8b8f96';
 
 const invUi = { charts: [], statsSection: 'crypto', op: null, value: null, stale: false };
 
@@ -31,7 +31,7 @@ const usdRate = () => capUi.data?.fx.rates.USD || 0;
 const plnHint = value => usdRate() ? `≈ ${money(Math.round(value * usdRate()))}` : '';
 const pastRange = range => range.end < startOfDay(new Date());
 const inRange = (day, range) => day >= isoDay(range.start) && day <= isoDay(range.end);
-const actionButton = (action, text, extra = 'text-white bg-[#1c212b]', section = '') =>
+const actionButton = (action, text, extra = 'text-sumink bg-sumsoft', section = '') =>
     `<button type="button" data-inv-action="${action}" data-section="${section}" class="py-3 text-sm font-semibold rounded-xl ${extra}">${text}</button>`;
 
 // ---------- Графіки ----------
@@ -67,8 +67,8 @@ function drawLines(id, series, lines) {
             maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${usd(ctx.parsed.y)}` } } },
             scales: {
-                x: { ticks: { color: '#7a8294', maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { color: '#7a8294', maxTicksLimit: 5, callback: v => usd(v) }, grid: { color: '#1e2433' } }
+                x: { ticks: { color: '#5a5e64', maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: '#5a5e64', maxTicksLimit: 5, callback: v => usd(v) }, grid: { color: '#e2e1dc' } }
             }
         }
     });
@@ -77,8 +77,8 @@ function drawLines(id, series, lines) {
 function pieHtml(id, parts) {
     const rows = parts.map((part, i) => `
         <div class="flex justify-between items-center gap-3 text-sm">
-            <span class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 shrink-0 rounded-full" style="background-color: ${PIE_COLORS[i % PIE_COLORS.length]}"></span><span class="text-white truncate">${esc(part.name)}</span></span>
-            <span class="shrink-0 text-sumtext">${usd(part.value)} · <b class="text-white">${percent(part.share)}</b></span>
+            <span class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 shrink-0 rounded-full" style="background-color: ${PIE_COLORS[i % PIE_COLORS.length]}"></span><span class="text-sumink truncate">${esc(part.name)}</span></span>
+            <span class="shrink-0 text-sumtext">${usd(part.value)} · <b class="text-sumink">${percent(part.share)}</b></span>
         </div>`).join('');
     return `<div class="relative w-44 h-44 mx-auto"><canvas id="${id}"></canvas></div><div class="space-y-2">${rows}</div>`;
 }
@@ -98,7 +98,7 @@ function renderInvest() {
     if (tab === 'asset') return renderAsset();
     if (!INVEST_TABS[tab] && tab !== 'invstats') return;
     const body = $(tab === 'invstats' ? 'inv-stats-body' : `${tab}-body`);
-    show($('btn-add-invest'), Boolean(capUi.data) && Boolean(INVEST_TABS[tab]) && tab !== 'inv-cushion');
+    $('btn-add-invest').classList.toggle('invisible', !(capUi.data && INVEST_TABS[tab] && tab !== 'inv-cushion'));
     // Поки вписуєш суму в подушку, екран не перемальовуємо, щоб не збити клавіатуру.
     if (tab === 'inv-cushion' && document.activeElement?.tagName === 'INPUT' && body.contains(document.activeElement)) {
         invUi.stale = true;
@@ -120,7 +120,7 @@ function warningsHtml(data) {
     const lines = [];
     if (data.totals.missing.length) lines.push(`Без курсу, тому не пораховано: ${esc(data.totals.missing.join(', '))}`);
     if (!usdRate()) lines.push('Курс долара зараз недоступний.');
-    return lines.map(text => `<p class="text-[11px] text-[#f5a623] text-center">${text}</p>`).join('');
+    return lines.map(text => `<p class="text-[11px] text-sumwarn text-center">${text}</p>`).join('');
 }
 
 // ---------- Капітал ----------
@@ -145,12 +145,12 @@ function goalsHtml(data) {
             need += months < 1 ? ' · термін минув' : ` · до ${dayText(goal.deadline)} ≈ ${usd(Math.ceil((goal.usd - (net || 0)) / months))} на місяць без урахування росту`;
         }
         return `<div class="space-y-1">
-            <div class="flex justify-between text-sm"><span class="text-white font-medium">${won ? '🏆' : '🎯'} ${esc(goal.title)} · ${usd(goal.usd)}</span><span class="text-xs font-bold text-sumtext">${percent(Math.max(0, share))}</span></div>
-            ${bar(share, won ? '#10b981' : '#8b5cf6')}
+            <div class="flex justify-between text-sm"><span class="text-sumink font-medium">${won ? '🏆' : '🎯'} ${esc(goal.title)} · ${usd(goal.usd)}</span><span class="text-xs font-bold text-sumtext">${percent(Math.max(0, share))}</span></div>
+            ${bar(share, won ? '#2b8a50' : '#8855cc')}
             <p class="text-[11px] text-sumtext">${need}</p>
         </div>`;
     }).join('');
-    return card(`${rows}<button type="button" data-inv-action="goals" class="w-full py-2 text-xs font-semibold text-sumtext bg-sumbg rounded-xl border border-[#2a2f3a]">Змінити цілі</button>`);
+    return card(`${rows}<button type="button" data-inv-action="goals" class="w-full py-2 text-xs font-semibold text-sumtext bg-sumbg rounded-xl border border-sumline">Змінити цілі</button>`);
 }
 
 function monthsUntil(day) {
@@ -164,7 +164,7 @@ function renderTotal(body, data) {
     const total = data.totals.netUSD;
     const used = INVEST_SECTIONS.some(name => data.sections[name].used);
     if (!used) {
-        body.innerHTML = card(`<p class="text-sm text-white font-semibold">Тут поки порожньо</p>
+        body.innerHTML = card(`<p class="text-sm text-sumink font-semibold">Тут поки порожньо</p>
             <p class="text-xs text-sumtext leading-relaxed">Натисни «+» і запиши те, що вже маєш («Вже маю»), або перше поповнення біржі чи брокера. Подушка рахується окремо і сюди не входить.</p>`) + goalsHtml(data);
         return;
     }
@@ -173,9 +173,9 @@ function renderTotal(body, data) {
         const ui = SECTION_UI[name];
         const value = data.sections[name].valueUSD;
         const share = sum > 0 ? value / sum : 0;
-        return `<button type="button" data-inv-go="${ui.tab}" class="bg-sumcard rounded-[20px] p-4 text-left space-y-2 active:bg-[#1e2433]">
-            <span class="flex justify-between text-sm font-semibold text-white"><span>${ui.icon} ${ui.title}</span><span class="text-sumtext">${(share * 100).toFixed(0)}%</span></span>
-            <span class="block text-lg font-bold text-white">${usd(value)}</span>
+        return `<button type="button" data-inv-go="${ui.tab}" class="bg-sumcard rounded-[20px] p-4 text-left space-y-2 active:bg-sumsoft">
+            <span class="flex justify-between items-center text-sm font-semibold text-sumink"><span class="flex items-center gap-2.5">${iconTile(ui.icon, ui.color, 34)}${ui.title}</span><span class="text-sumtext">${(share * 100).toFixed(0)}%</span></span>
+            <span class="block text-lg font-bold text-sumink">${usd(value)}</span>
             ${bar(share, ui.color)}
         </button>`;
     }).join('');
@@ -186,17 +186,17 @@ function renderTotal(body, data) {
         periodBarHtml('invest'),
         card(`<div class="text-center space-y-1">
             <p class="text-sumtext text-sm font-medium">Зараз</p>
-            <p class="text-4xl font-bold text-white">${total === null ? '—' : usd(total)}</p>
+            <p class="text-4xl font-bold text-sumink">${total === null ? '—' : usd(total)}</p>
             <p class="text-sm text-sumtext">${total === null ? '' : plnHint(total)}</p>
             <div class="pt-2">${changeHtml(result)}</div>
             ${pastRange(range) && result.value !== null ? `<p class="text-xs text-sumtext">На кінець періоду було ${usd(result.value)}</p>` : ''}
             ${warningsHtml(data)}
         </div>`),
         `<div class="grid grid-cols-2 gap-3">${tiles}</div>`,
-        card(`<h2 class="text-sm font-medium text-white">Динаміка</h2>` + lineChartHtml('inv-line',
+        card(`<h2 class="text-sm font-medium text-sumink">Динаміка</h2>` + lineChartHtml('inv-line',
             legendItem(INVESTED_COLOR, 'Вкладено', true) + INVEST_SECTIONS.map(name => legendItem(SECTION_UI[name].color, SECTION_UI[name].title)).join(''),
             data.daily.length < 3 ? 'Вартість по днях накопичується від сьогодні, тому спершу тут буде лише кілька точок.' : '')),
-        parts.length ? card(`<h2 class="text-sm font-medium text-white">Портфель</h2>` + pieHtml('inv-pie', parts)) : '',
+        parts.length ? card(`<h2 class="text-sm font-medium text-sumink">Портфель</h2>` + pieHtml('inv-pie', parts)) : '',
         goalsHtml(data)
     ].join('');
     drawLines('inv-line', series, INVEST_SECTIONS.map(name => ({ label: SECTION_UI[name].title, color: SECTION_UI[name].color, data: series.values[name] }))
@@ -208,7 +208,7 @@ function renderTotal(body, data) {
 
 const sectionAssets = (data, name) => data.assets.filter(a => a.section === name && !a.archived);
 
-function statCell(label, value, hint = '', color = 'text-white') {
+function statCell(label, value, hint = '', color = 'text-sumink') {
     return `<div class="bg-sumbg rounded-2xl p-3"><p class="text-[11px] text-sumtext">${label}</p><p class="text-lg font-bold ${color} leading-tight mt-0.5">${value}</p><p class="text-[11px] text-sumtext leading-tight">${hint}</p></div>`;
 }
 
@@ -222,7 +222,7 @@ function statsTableHtml(data, name, range) {
         ? statCell('Результат', '—', 'ще немає даних')
         : statCell('Результат', signedUsd(result.result), result.percent === null ? '' : percentText(result.percent), pnlColor(result.result));
     const notes = [
-        capUi.period.type !== 'all' ? `Вкладено за весь час: <b class="text-white">${usd(stats.investedUSD)}</b>` : `Вкладено мінус виведено: <b class="text-white">${usd(stats.investedUSD)}</b>`,
+        capUi.period.type !== 'all' ? `Вкладено за весь час: <b class="text-sumink">${usd(stats.investedUSD)}</b>` : `Вкладено мінус виведено: <b class="text-sumink">${usd(stats.investedUSD)}</b>`,
         stats.baselineUSD !== null ? `у тому числі до обліку ${usd(stats.baselineUSD)}` : ''
     ].filter(Boolean).join(' · ');
     return card(`<div class="grid grid-cols-2 gap-2">
@@ -237,9 +237,9 @@ function statsTableHtml(data, name, range) {
 function assetRowHtml(asset) {
     const meta = asset.qty ? `${num(asset.qty, 8)} · сер. купівля ${money(asset.average, asset.currency)}` : 'зараз немає';
     return `
-    <button type="button" data-asset="${esc(asset.id)}" class="w-full bg-sumcard p-4 rounded-[20px] flex justify-between items-center gap-3 text-left active:bg-[#1e2433] ${asset.qty ? '' : 'opacity-50'}">
-        <span class="min-w-0"><span class="block font-semibold text-[#e2e4e9] text-sm truncate">${ASSET_CLASS_UI[asset.cls].icon} ${esc(asset.name)}</span><span class="block text-[11px] text-sumtext truncate mt-0.5">${meta}</span></span>
-        <span class="text-right shrink-0"><span class="block font-bold text-sm text-white">${asset.valueUSD === null ? money(asset.value, asset.currency) : usd(asset.valueUSD)}</span>
+    <button type="button" data-asset="${esc(asset.id)}" class="w-full bg-sumcard p-4 rounded-[20px] flex justify-between items-center gap-3 text-left active:bg-sumsoft ${asset.qty ? '' : 'opacity-50'}">
+        <span class="flex items-center gap-3 min-w-0 flex-1">${iconTile(ASSET_CLASS_UI[asset.cls].icon, ASSET_CLASS_UI[asset.cls].color, 40)}<span class="min-w-0"><span class="block font-semibold text-sumink text-sm truncate">${esc(asset.name)}</span><span class="block text-[11px] text-sumtext truncate mt-0.5">${meta}</span></span></span>
+        <span class="text-right shrink-0"><span class="block font-bold text-sm text-sumink">${asset.valueUSD === null ? money(asset.value, asset.currency) : usd(asset.valueUSD)}</span>
         <span class="block text-[11px] ${pnlColor(asset.pnl)}">${asset.qty ? `${signed(asset.pnl, asset.currency)}${asset.pnlPct === null ? '' : ` · ${percentText(asset.pnlPct)}`}` : ''}</span></span>
     </button>`;
 }
@@ -254,8 +254,8 @@ function holdingsHtml(data, name) {
         ? groups.map(([title, own]) => heading(title, total(own)) + own.map(assetRowHtml).join('')).join('')
         : heading(ui.held) + '<p class="text-xs text-sumtext px-1">Поки порожньо. Натисни «+».</p>';
     const free = data.sections[name].used ? `
-        <button type="button" data-inv-action="cash" data-section="${name}" class="w-full bg-sumcard px-4 py-3 rounded-[20px] flex justify-between items-center text-sm active:bg-[#1e2433]">
-            <span class="text-white font-medium">💵 ${ui.free}</span><span class="text-white font-bold">${usd(data.sections[name].cashUSD)} <span class="text-sumtext font-normal">✎</span></span>
+        <button type="button" data-inv-action="cash" data-section="${name}" class="w-full bg-sumcard px-4 py-3 rounded-[20px] flex justify-between items-center text-sm active:bg-sumsoft">
+            <span class="flex items-center gap-3 text-sumink font-medium">${iconTile('cash', '#23854c', 40)}${ui.free}</span><span class="text-sumink font-bold">${usd(data.sections[name].cashUSD)} <span class="text-sumtext font-normal">✎</span></span>
         </button>` : '';
     return list + free;
 }
@@ -289,12 +289,12 @@ function opRowHtml(data, op) {
     return `
     <div class="flex justify-between items-center gap-3 bg-sumcard rounded-2xl px-4 py-3">
         <div class="min-w-0">
-            <p class="text-sm font-semibold text-white truncate">${esc(opLabel(data, op))}</p>
+            <p class="text-sm font-semibold text-sumink truncate">${esc(opLabel(data, op))}</p>
             <p class="text-[11px] text-sumtext">${quantity}${detail}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-            <div class="text-right"><p class="text-sm font-bold text-white">${money(op.amount, currency)}</p>${currency === 'USD' || !op.amountUSD ? '' : `<p class="text-[11px] text-sumtext">${usd(op.amountUSD)}</p>`}</div>
-            <button type="button" data-op="${esc(op.id)}" aria-label="Видалити" class="text-red-400 px-2 py-2">✕</button>
+            <div class="text-right"><p class="text-sm font-bold text-sumink">${money(op.amount, currency)}</p>${currency === 'USD' || !op.amountUSD ? '' : `<p class="text-[11px] text-sumtext">${usd(op.amountUSD)}</p>`}</div>
+            <button type="button" data-op="${esc(op.id)}" aria-label="Видалити" class="text-sumbad px-2 py-2">✕</button>
         </div>
     </div>`;
 }
@@ -312,7 +312,7 @@ function renderSection(body, data, name) {
         periodBarHtml('invest'),
         statsTableHtml(data, name, range),
         warningsHtml(data),
-        `<div class="grid grid-cols-2 gap-3">${actionButton('stats', '📊 Статистика', 'text-white bg-sumblue', name)}${actionButton('baseline', '✎ Вклав раніше', 'text-white bg-[#1c212b]', name)}</div>`,
+        `<div class="grid grid-cols-2 gap-3">${actionButton('stats', '📊 Статистика', 'text-white bg-sumacc', name)}${actionButton('baseline', '✎ Вклав раніше', 'text-sumink bg-sumsoft', name)}</div>`,
         holdingsHtml(data, name),
         heading('Операції', ops.length ? String(ops.length) : ''),
         ops.length ? `<div class="space-y-2">${ops.map(op => opRowHtml(data, op)).join('')}</div>`
@@ -339,7 +339,7 @@ function renderStats(body, data) {
     const coin = assets.find(a => a.id === capUi.coin);
     const series = chartSeries(data, [name], capUi.period, range, { assetId: capUi.coin });
     const chips = [{ id: '', name: 'Усе' }, ...assets].map(a =>
-        `<button type="button" data-coin="${esc(a.id)}" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${a.id === capUi.coin ? 'bg-sumblue text-white' : 'bg-sumbg text-sumtext'}">${esc(a.name)}</button>`).join('');
+        `<button type="button" data-coin="${esc(a.id)}" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${a.id === capUi.coin ? 'bg-sumacc text-white' : 'bg-sumbg text-sumtext'}">${esc(a.name)}</button>`).join('');
 
     const inPeriod = opsOf(data, [name]).filter(op => capUi.period.type === 'all' || inRange(op.date, range));
     const count = kind => inPeriod.filter(op => op.kind === kind).length;
@@ -355,13 +355,13 @@ function renderStats(body, data) {
         periodBarHtml('invest'),
         statsTableHtml(data, name, range),
         `<p class="text-[11px] text-sumtext text-center">${counts}</p>`,
-        card(`<h2 class="text-sm font-medium text-white">Ріст${coin ? ` · ${esc(coin.name)}` : ''}</h2>
+        card(`<h2 class="text-sm font-medium text-sumink">Ріст${coin ? ` · ${esc(coin.name)}` : ''}</h2>
             ${assets.length ? `<div class="flex flex-wrap gap-2">${chips}</div>` : ''}` +
             lineChartHtml('inv-growth', legendItem(ui.color, 'Вартість') + legendItem(INVESTED_COLOR, coin ? 'Заплачено' : 'Вкладено', true),
                 'Пунктир рахується з дат операцій. Вартість по днях накопичується від запуску.')),
-        parts.length ? card(`<h2 class="text-sm font-medium text-white">Частки портфеля</h2>` + pieHtml('inv-share', parts)) : '',
-        groups.length ? card(`<h2 class="text-sm font-medium text-white">Акції та фонди</h2>` + groups.map(([title, value]) => `
-            <div class="space-y-1"><div class="flex justify-between text-sm"><span class="text-white">${title}</span><span class="text-sumtext">${usd(value)} · <b class="text-white">${(value / groupTotal * 100).toFixed(0)}%</b></span></div>${bar(value / groupTotal, ui.color)}</div>`).join('')) : ''
+        parts.length ? card(`<h2 class="text-sm font-medium text-sumink">Частки портфеля</h2>` + pieHtml('inv-share', parts)) : '',
+        groups.length ? card(`<h2 class="text-sm font-medium text-sumink">Акції та фонди</h2>` + groups.map(([title, value]) => `
+            <div class="space-y-1"><div class="flex justify-between text-sm"><span class="text-sumink">${title}</span><span class="text-sumtext">${usd(value)} · <b class="text-sumink">${(value / groupTotal * 100).toFixed(0)}%</b></span></div>${bar(value / groupTotal, ui.color)}</div>`).join('')) : ''
     ].join('');
     const key = capUi.coin || name;
     drawLines('inv-growth', series, [
@@ -380,11 +380,11 @@ function cushionRowHtml(item) {
     const hint = item.currency !== 'PLN' && item.qty && item.valuePLN !== null ? `≈ ${money(item.valuePLN)}` : '';
     const editable = item.slot || item.unit;
     return `
-    <label class="flex items-center justify-between gap-3 py-3 border-b border-[#1e2433] last:border-0">
-        <span class="min-w-0"><span class="block text-sm font-medium text-white truncate">${esc(item.name)}</span><span class="block text-[11px] text-sumtext">${hint}</span></span>
+    <label class="flex items-center justify-between gap-3 py-3 border-b border-sumline last:border-0">
+        <span class="min-w-0"><span class="block text-sm font-medium text-sumink truncate">${esc(item.name)}</span><span class="block text-[11px] text-sumtext">${hint}</span></span>
         <span class="flex items-center gap-2 shrink-0">${editable
-        ? `<input type="number" inputmode="decimal" value="${item.qty || ''}" placeholder="${placeholder}" data-cushion-slot="${item.slot}" data-cushion-asset="${item.slot ? '' : esc(item.assetId)}" data-before="${item.qty || 0}" class="w-28 bg-sumbg border border-[#2a2f3a] rounded-xl px-3 py-2 text-base text-right font-bold text-white focus:outline-none focus:border-sumblue">`
-        : `<span class="text-sm font-bold text-white">${money(item.qty, item.currency)}</span>`}<span class="w-9 text-xs text-sumtext">${item.currency}</span></span>
+        ? `<input type="number" inputmode="decimal" value="${item.qty || ''}" placeholder="${placeholder}" data-cushion-slot="${item.slot}" data-cushion-asset="${item.slot ? '' : esc(item.assetId)}" data-before="${item.qty || 0}" class="w-28 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-right font-bold text-sumink focus:outline-none focus:border-sumacc">`
+        : `<span class="text-sm font-bold text-sumink">${money(item.qty, item.currency)}</span>`}<span class="w-9 text-xs text-sumtext">${item.currency}</span></span>
     </label>`;
 }
 
@@ -395,15 +395,15 @@ function renderCushion(body, data) {
     body.innerHTML = [
         card(`<div class="text-center space-y-2">
             <p class="text-sumtext text-sm font-medium">Фінансова подушка</p>
-            <p class="text-4xl font-bold text-white">${money(Math.round(totalPLN))}</p>
+            <p class="text-4xl font-bold text-sumink">${money(Math.round(totalPLN))}</p>
             <button type="button" data-inv-action="cushion-goal" class="text-sm text-sumtext">з ${money(goalPLN)} ✎</button>
-            ${bar(share, share >= 1 ? '#10b981' : '#2d63f5')}
+            ${bar(share, share >= 1 ? '#2b8a50' : '#5154d4')}
             <p class="text-[11px] text-sumtext">${share >= 1 ? '🏆 Ціль досягнута' : `${(share * 100).toFixed(0)}% · лишилось ${money(Math.ceil(goalPLN - totalPLN))}`}</p>
             ${warningsHtml(data)}
         </div>`),
         card(items.map(cushionRowHtml).join(''), '!space-y-0 !py-1'),
         '<p class="text-[11px] text-sumtext px-1">Просто впиши, скільки зараз є, — збережеться саме. Гроші на карті тримай тут сталою сумою. Гаманці з обліку витрат сюди не входять.</p>',
-        `<button type="button" data-inv-action="cushion-link" class="w-full py-3 text-sm font-semibold text-sumblue bg-sumblue/10 rounded-xl">🔗 Банківська витрата була відкладанням</button>`,
+        `<button type="button" data-inv-action="cushion-link" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">🔗 Банківська витрата була відкладанням</button>`,
         moves.length ? heading('Історія змін') + `<div class="space-y-2">${moves.map(op => opRowHtml(data, op)).join('')}</div>` : ''
     ].join('');
 }
@@ -510,7 +510,7 @@ function openOpSheet(section, assetId = '') {
         : ['deposit', 'buy', 'sell', 'withdraw', 'start'].concat(section === 'stocks' ? ['income'] : []);
     invUi.op = { section, assetId, fixed, kinds, kind: '', coin: '', clientId: newId(), assetClientId: newId(), autofill: '' };
     const ui = SECTION_UI[section];
-    $('op-title').textContent = `${ui.icon} ${fixed ? capUi.data.assets.find(a => a.id === assetId).name : ui.title}`;
+    $('op-title').textContent = fixed ? capUi.data.assets.find(a => a.id === assetId).name : ui.title;
     ['op-quantity', 'op-amount', 'op-pln', 'op-note', 'op-coin', 'op-new-name', 'op-new-symbol', 'op-new-price'].forEach(id => { $(id).value = ''; });
     $('op-date').max = toDateInput(new Date());
     $('op-date').value = toDateInput(new Date());
@@ -534,7 +534,7 @@ function setOpKind(kind) {
     const ui = SECTION_UI[op.section];
     const data = capUi.data;
     op.kind = kind;
-    $('op-kinds').innerHTML = op.kinds.map(k => `<button type="button" data-kind="${k}" class="flex-1 px-2 py-2 text-xs font-semibold rounded-lg whitespace-nowrap ${k === kind ? 'bg-sumblue text-white' : 'text-sumtext'}">${k === 'income' && op.section === 'crypto' ? 'Дохід' : OP_LABELS[k]}</button>`).join('');
+    $('op-kinds').innerHTML = op.kinds.map(k => `<button type="button" data-kind="${k}" class="flex-1 px-2 py-2 text-xs font-semibold rounded-lg whitespace-nowrap ${k === kind ? 'bg-sumacc text-white' : 'text-sumtext'}">${k === 'income' && op.section === 'crypto' ? 'Дохід' : OP_LABELS[k]}</button>`).join('');
     $('op-hint').textContent = {
         deposit: `Гроші, які ти заніс ${ui.to}. Це «вкладено», а не прибуток.`,
         buy: 'Купівля: кількість і скільки за все заплатив.',
@@ -594,7 +594,7 @@ function updateOpAsset() {
 }
 
 function renderCoins() {
-    $('op-coins').innerHTML = COINS.map(code => `<button type="button" data-new-coin="${code}" class="flex-1 py-2.5 text-sm font-semibold rounded-xl border ${coinCode() === code ? 'bg-sumblue border-sumblue text-white' : 'border-[#2a2f3a] text-white bg-[#1c212b]'}">${code}</button>`).join('');
+    $('op-coins').innerHTML = COINS.map(code => `<button type="button" data-new-coin="${code}" class="flex-1 py-2.5 text-sm font-semibold rounded-xl border ${coinCode() === code ? 'bg-sumacc border-sumacc text-white' : 'border-sumline text-sumink bg-sumsoft'}">${code}</button>`).join('');
 }
 
 // Чи йдуть гроші через гаманець: тоді можна вибрати рахунок і банківський запис.
@@ -710,14 +710,14 @@ function renderAsset() {
     const asset = capUi.data?.assets.find(a => a.id === capUi.assetId);
     if (!asset || asset.archived) return closeSubView();
     $('sub-header-title').textContent = asset.name;
-    const line = (label, value, color = 'text-white') => `<div class="flex justify-between text-sm gap-3"><span class="text-sumtext">${label}</span><span class="${color} font-semibold text-right">${value}</span></div>`;
+    const line = (label, value, color = 'text-sumink') => `<div class="flex justify-between text-sm gap-3"><span class="text-sumtext">${label}</span><span class="${color} font-semibold text-right">${value}</span></div>`;
     const rows = [
         line('Вартість', money(asset.value, asset.currency)),
         asset.currency !== 'USD' && asset.valueUSD !== null ? line('У доларах', usd(asset.valueUSD)) : '',
         asset.currency !== 'PLN' && asset.valuePLN !== null ? line('У злотих', money(asset.valuePLN)) : '',
         line('Кількість', num(asset.qty, 8)),
         line('Ціна зараз', `${money(asset.price, asset.currency)}<br><span class="text-[11px] text-sumtext">${PRICE_SOURCE[asset.priceSource]}</span>`),
-        asset.quoteMismatch ? `<p class="text-xs text-[#f5a623]">Біржа дає ціну в ${esc(asset.quoteMismatch)}, а тут ${asset.currency}, тому її не беру. Перевір тікер або валюту.</p>` : '',
+        asset.quoteMismatch ? `<p class="text-xs text-sumwarn">Біржа дає ціну в ${esc(asset.quoteMismatch)}, а тут ${asset.currency}, тому її не беру. Перевір тікер або валюту.</p>` : '',
         line('Середня купівля', money(asset.average, asset.currency)),
         line('Заплачено', money(asset.cost, asset.currency)),
         line('Результат', `${signed(asset.pnl, asset.currency)}${asset.pnlPct === null ? '' : ` (${percentText(asset.pnlPct)})`}`, pnlColor(asset.pnl)),
@@ -739,7 +739,7 @@ function openAssetModal(id) {
     $('asset-modal-title').textContent = asset.name;
     const classes = asset.section ? SECTION_UI[asset.section].classes : [asset.cls];
     $('asset-name').value = asset.name;
-    $('asset-class').innerHTML = classes.map(cls => option(cls, `${ASSET_CLASS_UI[cls].icon} ${ASSET_CLASS_UI[cls].label}`)).join('');
+    $('asset-class').innerHTML = classes.map(cls => option(cls, ASSET_CLASS_UI[cls].label)).join('');
     $('asset-class').value = asset.cls;
     $('asset-currency').innerHTML = CURRENCIES.map(c => option(c)).join('');
     $('asset-currency').value = asset.currency;
@@ -778,10 +778,10 @@ function deleteAsset() {
 function openGoals() {
     $('set-goals').innerHTML = capUi.data.settings.goals.map(goal => `
         <div class="space-y-2 bg-sumbg rounded-xl p-3 set-goal">
-            <input value="${esc(goal.title)}" maxlength="40" class="goal-title w-full bg-sumcard rounded-lg px-3 py-2 text-base text-white focus:outline-none">
+            <input value="${esc(goal.title)}" maxlength="40" class="goal-title w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none">
             <div class="grid grid-cols-2 gap-2">
-                <input type="number" inputmode="numeric" value="${goal.usd}" class="goal-usd w-full bg-sumcard rounded-lg px-3 py-2 text-base text-white focus:outline-none">
-                <input type="date" value="${esc(goal.deadline)}" class="goal-date w-full bg-sumcard rounded-lg px-3 py-2 text-base text-white focus:outline-none">
+                <input type="number" inputmode="numeric" value="${goal.usd}" class="goal-usd w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none">
+                <input type="date" value="${esc(goal.deadline)}" class="goal-date w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none">
             </div>
         </div>`).join('');
     show($('capset-modal'), true);

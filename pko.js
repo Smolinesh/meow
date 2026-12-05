@@ -158,17 +158,17 @@ const shortDay = day => day.slice(8, 10) + '.' + day.slice(5, 7);
 function pkoRowHtml(item, selectable) {
     const checked = pkoState.selected.has(item.key);
     const title = item.type === 'Transfer' ? `${item.accountFrom} → ${item.accountTo}` : item.category;
-    const note = item.match ? `<span class="block text-[11px] text-[#f5a623] mt-1 truncate">вже є: ${shortDay(item.match.date)} · ${esc(item.match.category)} · ${esc(item.match.description)}</span>` : '';
+    const note = item.match ? `<span class="block text-[11px] text-sumwarn mt-1 truncate">вже є: ${shortDay(item.match.date)} · ${esc(item.match.category)} · ${esc(item.match.description)}</span>` : '';
     const box = selectable ? `<input type="checkbox" data-pko="${esc(item.key)}" ${checked ? 'checked' : ''} class="w-5 h-5 shrink-0">` : '';
     return `
     <label class="flex items-center gap-3 bg-sumbg rounded-xl px-3 py-2">
         ${box}
         <span class="flex-1 min-w-0">
-            <span class="block text-sm font-medium text-white truncate">${getIcon(item.type === 'Transfer' ? 'Переказ' : item.category)} ${esc(item.description)}</span>
+            <span class="flex items-center gap-1.5 text-sm font-medium text-sumink min-w-0"><span class="shrink-0">${iconSvg(getIcon(item.type === 'Transfer' ? 'Переказ' : item.category), txColor(item), 18)}</span><span class="truncate">${esc(item.description)}</span></span>
             <span class="block text-[11px] text-sumtext truncate">${shortDay(item.date)} · ${esc(title)}</span>
             ${note}
         </span>
-        <span class="text-sm font-bold shrink-0 ${item.amount > 0 ? 'text-[#10b981]' : 'text-white'}">${item.amount > 0 ? '+' : ''}${fmtNumber(item.amount)}</span>
+        <span class="text-sm font-bold shrink-0 ${item.amount > 0 ? 'text-sumgood' : 'text-sumink'}">${item.amount > 0 ? '+' : ''}${fmtNumber(item.amount)}</span>
     </label>`;
 }
 
@@ -200,8 +200,8 @@ function renderPko() {
     const savingsHtml = savings.length ? `
         <label class="flex items-center gap-3 bg-sumbg rounded-xl px-3 py-3">
             <input type="checkbox" id="pko-autosave" ${pkoState.autosave ? 'checked' : ''} class="w-5 h-5 shrink-0">
-            <span class="flex-1 text-sm text-white">🏦 Автозаощадження (${savings.length}) одним переказом у Скарбничку</span>
-            <span class="text-sm font-bold text-white shrink-0">${fmtNumber(savingsSum)}</span>
+            <span class="flex-1 text-sm text-sumink">🏦 Автозаощадження (${savings.length}) одним переказом у Скарбничку</span>
+            <span class="text-sm font-bold text-sumink shrink-0">${fmtNumber(savingsSum)}</span>
         </label>` : '';
 
     const notes = [
@@ -224,8 +224,8 @@ function renderPkoFooter() {
     const outcome = pkoOutcome();
     const closing = pkoState.closing;
     const diff = closing ? round2(closing.saldo - outcome.balance) : 0;
-    let html = `<p>PKO після імпорту: <b class="text-white">${fmt(outcome.balance)}</b></p>`;
-    if (closing) html += `<p>Залишок у виписці (${shortDay(closing.date)}): <b class="text-white">${fmt(closing.saldo)}</b></p>`;
+    let html = `<p>PKO після імпорту: <b class="text-sumink">${fmt(outcome.balance)}</b></p>`;
+    if (closing) html += `<p>Залишок у виписці (${shortDay(closing.date)}): <b class="text-sumink">${fmt(closing.saldo)}</b></p>`;
     const canCorrect = Boolean(diff) && statementIsFresh();
     if (canCorrect) {
         html += `<label class="flex items-center gap-3 mt-2"><input type="checkbox" id="pko-correct" ${pkoState.correct ? 'checked' : ''} class="w-5 h-5 shrink-0"><span>Вирівняти PKO до виписки (корекція ${diff > 0 ? '+' : ''}${fmt(diff)})</span></label>`;

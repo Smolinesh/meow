@@ -13,9 +13,9 @@ const signed = (value, currency) => `${value > 0 ? '+' : ''}${money(value, curre
 const signedUsd = value => `${value > 0.005 ? '+' : ''}${usd(value)}`;
 const percent = (share, digits = 1) => `${(share * 100).toFixed(digits).replace('.', ',')}%`;
 const percentText = share => `${share > 0 ? '+' : share < 0 ? '−' : ''}${percent(Math.abs(share))}`;
-const pnlColor = value => value > 0.005 ? 'text-[#10b981]' : value < -0.005 ? 'text-[#ef4444]' : 'text-sumtext';
-const bar = (share, color = '#2d63f5') => `<div class="w-full bg-[#1c212b] rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${Math.max(0, Math.min(100, share * 100))}%; background-color: ${color}"></div></div>`;
-const heading = (title, right = '') => `<div class="flex justify-between items-end px-1"><h2 class="text-sm font-medium text-white">${title}</h2><span class="text-sm font-medium text-sumtext">${right}</span></div>`;
+const pnlColor = value => value > 0.005 ? 'text-sumgood' : value < -0.005 ? 'text-sumbad' : 'text-sumtext';
+const bar = (share, color = '#5154d4') => `<div class="w-full bg-sumsoft rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${Math.max(0, Math.min(100, share * 100))}%; background-color: ${color}"></div></div>`;
+const heading = (title, right = '') => `<div class="flex justify-between items-end px-1"><h2 class="text-sm font-medium text-sumink">${title}</h2><span class="text-sm font-medium text-sumtext">${right}</span></div>`;
 const card = (html, extra = '') => `<div class="bg-sumcard p-4 rounded-[20px] space-y-3 ${extra}">${html}</div>`;
 const dayText = day => day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : '';
 
@@ -96,38 +96,38 @@ function renderAchievements() {
     const quests = game.quests.map(q => {
         const done = q.value >= q.target;
         return `<div class="space-y-1">
-            <div class="flex justify-between text-sm"><span class="text-white font-medium">${q.icon} ${q.title}</span><span class="text-[11px] ${done ? 'text-[#10b981]' : 'text-sumtext'} shrink-0">${done && !q.monthly ? '✓ ' : ''}${q.text}</span></div>
-            ${bar(q.value / q.target, done ? '#10b981' : '#2d63f5')}
+            <div class="flex justify-between text-sm"><span class="text-sumink font-medium">${q.icon} ${q.title}</span><span class="text-[11px] ${done ? 'text-sumgood' : 'text-sumtext'} shrink-0">${done && !q.monthly ? '✓ ' : ''}${q.text}</span></div>
+            ${bar(q.value / q.target, done ? '#2b8a50' : '#5154d4')}
         </div>`;
     }).join('');
     const badges = game.badges.map(b => `
         <div class="bg-sumcard rounded-2xl p-3 text-center ${b.done ? '' : 'opacity-40'}">
             <div class="text-2xl">${b.icon}</div>
-            <div class="text-[11px] font-semibold text-white leading-tight mt-1">${b.title}</div>
+            <div class="text-[11px] font-semibold text-sumink leading-tight mt-1">${b.title}</div>
             <div class="text-[10px] text-sumtext leading-tight mt-1">${b.done ? 'отримано' : b.hint}</div>
         </div>`).join('');
     const awards = capUi.data.awards;
     const perks = awards.filter(a => a.id.startsWith('perk-')).map(a => `
         <div class="flex justify-between items-center bg-sumbg rounded-xl px-3 py-2">
-            <span class="text-sm text-white truncate">🎓 ${esc(a.title)}</span>
-            <button data-perk="${esc(a.id)}" class="text-red-400 px-2">✕</button>
+            <span class="text-sm text-sumink truncate">🎓 ${esc(a.title)}</span>
+            <button data-perk="${esc(a.id)}" class="text-sumbad px-2">✕</button>
         </div>`).join('');
     const recent = awards.filter(a => !a.id.startsWith('perk-')).slice(-8).reverse()
-        .map(a => `<div class="flex justify-between text-xs"><span class="text-sumtext truncate">${esc(a.title)}</span><span class="text-[#f5a623] shrink-0">+${a.xp} XP</span></div>`).join('');
+        .map(a => `<div class="flex justify-between text-xs"><span class="text-sumtext truncate">${esc(a.title)}</span><span class="text-sumwarn shrink-0">+${a.xp} XP</span></div>`).join('');
 
     $('quests-body').innerHTML = [
         card(`<div class="text-center space-y-2">
             <div class="text-6xl">${game.pet.icon}</div>
-            <p class="text-xl font-bold text-white">${game.pet.title}</p>
+            <p class="text-xl font-bold text-sumink">${game.pet.title}</p>
             <p class="text-xs text-sumtext">Рівень ${game.pet.level} · ${num(game.xp, 0)} XP · до наступного ${num(game.pet.next - game.xp, 0)}</p>
-            ${bar(game.pet.progress, '#f5a623')}
-            <p class="text-xs text-white">🧘 Спокійна серія: ${game.calmStreak} дн. · 🔥 Внески поспіль: ${game.investStreak} міс.</p>
+            ${bar(game.pet.progress, '#d6701a')}
+            <p class="text-xs text-sumink">🧘 Спокійна серія: ${game.calmStreak} дн. · 🔥 Внески поспіль: ${game.investStreak} міс.</p>
             <p class="text-[11px] text-sumtext">Дні пораховано до ${shortDay(game.horizon)}${game.waitingForPko ? ' (остання операція PKO; імпортуй свіжу виписку)' : ''}.</p>
         </div>`),
         heading('Квести місяця'), card(quests),
         heading('Досягнення', `${game.badges.filter(b => b.done).length}/${game.badges.length}`), `<div class="grid grid-cols-3 gap-2">${badges}</div>`,
         heading('Мої перки'), card(`${perks}
-            <div class="flex gap-2"><input id="perk-input" maxlength="60" placeholder="Напр.: Технолог CAM" class="flex-1 min-w-0 bg-sumbg border border-[#2a2f3a] rounded-xl px-3 py-2 text-base text-white focus:outline-none focus:border-sumblue"><button id="btn-add-perk" class="px-4 text-sm font-semibold text-sumblue bg-sumblue/10 rounded-xl">Додати</button></div>`),
+            <div class="flex gap-2"><input id="perk-input" maxlength="60" placeholder="Напр.: Технолог CAM" class="flex-1 min-w-0 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-sumink focus:outline-none focus:border-sumacc"><button id="btn-add-perk" class="px-4 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">Додати</button></div>`),
         recent ? heading('Останні нагороди') + card(recent) : '',
         card(`<p class="text-xs text-sumtext leading-relaxed">XP дають: спокійний день (без ресторанів, таксі, розваг і речей) +10 · внесок в інвестиції за місяць +150 · розібраний місяць +50 · місяць у плюсі +100 · відкладено 20% доходу +100 · кожен утриманий бюджет +40, усі разом ще +100 · досягнення +50 · перк +100. XP за спокійні дні поточного місяця уточнюється, доки приходять дані; решта отриманого не забирається. За прибуток і кількість угод XP немає.</p>`)
     ].join('');

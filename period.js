@@ -113,10 +113,10 @@ function registerPeriodBar(name, period, onChange) {
 function periodBarHtml(name) {
     const { period } = periodBars[name];
     const step = (direction, arrow, enabled, label) =>
-        `<button type="button" data-step="${direction}" aria-label="${label}" ${enabled ? '' : 'disabled'} class="p-3 text-sumtext active:bg-[#1e2433] rounded-xl ${enabled ? '' : 'opacity-30'}">${arrow}</button>`;
+        `<button type="button" data-step="${direction}" aria-label="${label}" ${enabled ? '' : 'disabled'} class="p-3 text-sumacc active:bg-sumsoft rounded-xl ${enabled ? '' : 'opacity-30'}">${arrow}</button>`;
     return `<div class="flex items-center justify-between bg-sumcard rounded-[20px] p-1" data-bar="${name}">
         ${step(-1, ARROW_LEFT, !isFixedPeriod(period), 'Попередній період')}
-        <button type="button" data-open-period class="flex-1 py-3 text-sm font-bold text-center flex items-center justify-center gap-2 active:bg-[#1e2433] rounded-xl text-white">
+        <button type="button" data-open-period class="flex-1 py-3 text-sm font-bold text-center flex items-center justify-center gap-2 active:bg-sumsoft rounded-xl text-sumink">
             <span data-period-label>${periodRange(period).label}</span><svg class="w-4 h-4 text-sumtext" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
         </button>
         ${step(1, ARROW_RIGHT, canGoForward(period), 'Наступний період')}
@@ -147,10 +147,10 @@ function closePeriodModal() {
 }
 
 const periodIcon = text => `<span class="relative mb-1 w-7 h-7 flex items-center justify-center"><svg class="absolute inset-0 w-full h-full" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M3 9h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg><span class="${text.length > 2 ? 'text-[9px]' : 'text-xs'} font-bold relative top-[4px]">${text}</span></span>`;
-const PERIOD_TILE = 'bg-[#1c212b] border border-[#2a2f3a] rounded-2xl text-white';
+const PERIOD_TILE = 'bg-sumsoft border border-sumline rounded-2xl text-sumink';
 
 function periodTile(attributes, icon, title, subtitle, active) {
-    return `<button type="button" ${attributes} class="${PERIOD_TILE} ${active ? '!border-sumblue' : ''} p-3 flex flex-col items-center gap-0.5 active:bg-[#232936]">${icon}<span class="text-sm font-medium">${title}</span><span class="text-[11px] text-sumtext leading-tight">${subtitle}</span></button>`;
+    return `<button type="button" ${attributes} class="${PERIOD_TILE} ${active ? '!border-sumacc' : ''} p-3 flex flex-col items-center gap-0.5 active:bg-sumline">${icon}<span class="text-sm font-medium">${title}</span><span class="text-[11px] text-sumtext leading-tight">${subtitle}</span></button>`;
 }
 
 function periodMainHtml(period) {
@@ -158,17 +158,17 @@ function periodMainHtml(period) {
     const target = type => periodRange(periodAt(type, anchor)).label;
     // «Тиждень» і «Місяць» одразу відкривають найближчий, а нижня кнопка — будь-який інший.
     const withPicker = (type, icon, title, pick) => `
-        <div class="${PERIOD_TILE} ${period.type === type ? '!border-sumblue' : ''} flex flex-col overflow-hidden">
-            <button type="button" data-set="${type}" class="flex-1 p-3 flex flex-col items-center gap-0.5 active:bg-[#232936]">${icon}<span class="text-sm font-medium">${title}</span><span class="text-[11px] text-sumtext leading-tight">${target(type)}</span></button>
-            <button type="button" data-view="${pick.view}" class="py-2.5 text-xs font-semibold text-sumblue border-t border-[#2a2f3a] active:bg-[#232936]">${pick.text} ›</button>
+        <div class="${PERIOD_TILE} ${period.type === type ? '!border-sumacc' : ''} flex flex-col overflow-hidden">
+            <button type="button" data-set="${type}" class="flex-1 p-3 flex flex-col items-center gap-0.5 active:bg-sumline">${icon}<span class="text-sm font-medium">${title}</span><span class="text-[11px] text-sumtext leading-tight">${target(type)}</span></button>
+            <button type="button" data-view="${pick.view}" class="py-2.5 text-xs font-semibold text-sumacc border-t border-sumline active:bg-sumline">${pick.text} ›</button>
         </div>`;
-    const input = (label, id, value) => `<label class="flex items-center gap-3"><span class="text-sumtext text-sm w-10">${label}</span><input type="date" id="${id}" value="${value}" max="${isoDay(new Date())}" class="flex-1 min-w-0 bg-sumbg border border-[#2a2f3a] rounded-xl px-3 py-2 text-base text-white focus:outline-none"></label>`;
+    const input = (label, id, value) => `<label class="flex items-center gap-3"><span class="text-sumtext text-sm w-10">${label}</span><input type="date" id="${id}" value="${value}" max="${isoDay(new Date())}" class="flex-1 min-w-0 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-sumink focus:outline-none"></label>`;
     const range = periodRange(period);
     const known = period.type !== 'all';
-    const inputs = !periodUi.input ? '' : `<div class="flex flex-col gap-3 bg-[#1c212b] border border-[#2a2f3a] p-4 rounded-2xl">
+    const inputs = !periodUi.input ? '' : `<div class="flex flex-col gap-3 bg-sumsoft border border-sumline p-4 rounded-2xl">
         ${periodUi.input === 'day' ? input('Дата', 'date-single', isoDay(anchor))
             : input('Від', 'date-start', known ? isoDay(range.start) : isoDay(new Date(anchor.getFullYear(), anchor.getMonth(), 1))) + input('До', 'date-end', known && range.end < new Date() ? isoDay(range.end) : isoDay(new Date()))}
-        <button type="button" data-apply="${periodUi.input}" class="w-full bg-sumblue text-white font-bold py-3 rounded-xl">Застосувати</button>
+        <button type="button" data-apply="${periodUi.input}" class="w-full bg-sumacc text-white font-bold py-3 rounded-xl">Застосувати</button>
     </div>`;
     return `<div class="grid grid-cols-2 gap-3">
         ${withPicker('week', periodIcon('7'), 'Тиждень', { view: 'weeks', text: 'Вибрати тиждень' })}
@@ -181,10 +181,10 @@ function periodMainHtml(period) {
 }
 
 function pickerHeader(title, previous, next, titleView) {
-    const arrow = (action, icon, label) => `<button type="button" ${action ? `data-shift="${action}"` : 'disabled'} aria-label="${label}" class="p-3 text-sumtext rounded-xl active:bg-[#1e2433] ${action ? '' : 'opacity-30'}">${icon}</button>`;
+    const arrow = (action, icon, label) => `<button type="button" ${action ? `data-shift="${action}"` : 'disabled'} aria-label="${label}" class="p-3 text-sumtext rounded-xl active:bg-sumsoft ${action ? '' : 'opacity-30'}">${icon}</button>`;
     return `<div class="flex items-center justify-between bg-sumbg rounded-2xl p-1">
         ${arrow(previous, ARROW_LEFT, 'Назад')}
-        ${titleView ? `<button type="button" data-view="${titleView}" class="flex-1 py-2 text-sm font-bold text-white">${title} ▾</button>` : `<span class="flex-1 text-center text-sm font-bold text-white">${title}</span>`}
+        ${titleView ? `<button type="button" data-view="${titleView}" class="flex-1 py-2 text-sm font-bold text-sumink">${title} ▾</button>` : `<span class="flex-1 text-center text-sm font-bold text-sumink">${title}</span>`}
         ${arrow(next, ARROW_RIGHT, 'Вперед')}
     </div>`;
 }
@@ -198,7 +198,7 @@ function monthPickerHtml(period, jump) {
         const future = new Date(year, month, 1) > now;
         const chosen = selected && selected.getFullYear() === year && selected.getMonth() === month;
         const current = year === now.getFullYear() && month === now.getMonth();
-        return `<button type="button" ${future ? 'disabled' : `data-month="${month}"`} class="py-4 rounded-2xl text-sm font-medium border ${chosen ? 'bg-sumblue border-sumblue text-white' : current ? 'border-sumblue text-white bg-[#1c212b]' : 'border-[#2a2f3a] text-white bg-[#1c212b]'} ${future ? 'opacity-25' : 'active:opacity-70'}">${name}</button>`;
+        return `<button type="button" ${future ? 'disabled' : `data-month="${month}"`} class="py-4 rounded-2xl text-sm font-medium border ${chosen ? 'bg-sumacc border-sumacc text-white' : current ? 'border-sumacc text-sumink bg-sumsoft' : 'border-sumline text-sumink bg-sumsoft'} ${future ? 'opacity-25' : 'active:opacity-70'}">${name}</button>`;
     }).join('');
     return pickerHeader(String(year), year > FIRST_PICK_YEAR && 'year-', year < now.getFullYear() && 'year+') +
         `<div class="grid grid-cols-3 gap-2" ${jump ? 'data-jump' : ''}>${months}</div>`;
@@ -215,9 +215,9 @@ function weekPickerHtml(period) {
         const cells = days.map(day => {
             const today = isoDay(day) === isoDay(now);
             const dim = day.getMonth() !== month || day > now;
-            return `<span class="py-2.5 text-center text-sm ${today ? 'font-bold text-sumblue' : dim ? 'text-[#4a5263]' : 'text-white'}">${day.getDate()}</span>`;
+            return `<span class="py-2.5 text-center text-sm ${today ? 'font-bold text-sumacc' : dim ? 'text-sumtext/40' : 'text-sumink'}">${day.getDate()}</span>`;
         }).join('');
-        return `<button type="button" ${future ? 'disabled' : `data-week="${key}"`} class="w-full grid grid-cols-7 rounded-2xl border ${key === selected ? 'border-sumblue bg-sumblue/20' : 'border-[#2a2f3a] bg-[#1c212b]'} ${future ? 'opacity-30' : 'active:opacity-70'}">${cells}</button>`;
+        return `<button type="button" ${future ? 'disabled' : `data-week="${key}"`} class="w-full grid grid-cols-7 rounded-2xl border ${key === selected ? 'border-sumacc bg-sumacc/20' : 'border-sumline bg-sumsoft'} ${future ? 'opacity-30' : 'active:opacity-70'}">${cells}</button>`;
     }).join('');
     const canBack = year > FIRST_PICK_YEAR || month > 0;
     const canNext = new Date(year, month + 1, 1) <= now;

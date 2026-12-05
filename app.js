@@ -8,7 +8,7 @@ const LOCK_AFTER_MS = 5 * 60 * 1000;
 
 const STORE = {
     token: 'ft.token', pin: 'ft.pin', fails: 'ft.fails', passkey: 'ft.passkey',
-    queue: 'offlineTxQueue', rejected: 'ft.rejected'
+    queue: 'offlineTxQueue', rejected: 'ft.rejected', wallets: 'ft.wallets'
 };
 
 const ACCOUNTS = {
@@ -21,22 +21,22 @@ const SPENDING_ACCOUNTS = ['PKO', 'Monobank', 'Готівка'];
 
 // Категорії витрат: батьківська → підкатегорії. У таблиці зберігається як «Їжа: Магазини».
 const EXPENSE_TREE = {
-    'Їжа': { icon: '🍽️', color: '#7df2d5', subs: { 'Магазини': '🛒', 'Ресторани': '🍔' } },
-    'Транспорт': { icon: '🚌', color: '#3b82f6', subs: { 'Громадський': '🚌', 'Таксі': '🚕' } },
-    'Житло': { icon: '🏠', color: '#f5a623', subs: { 'Оренда': '🏠', 'Комуналка': '💡', 'Побут': '🧻', 'Меблі і декор': '🛋️' } },
-    'Підписки': { icon: '📱', color: '#ec4899', subs: {} },
-    'Розваги': { icon: '🍿', color: '#8b5cf6', subs: { 'Ігри': '🎮', 'Події': '🎬' } },
-    'Догляд': { icon: '✂️', color: '#14b8a6', subs: { 'Косметика': '🧴', 'Салон': '💈' } },
-    'Здоров\'я': { icon: '💊', color: '#ef4444', subs: { 'Аптека': '💊', 'Лікарі': '🩺' } },
-    'Речі': { icon: '👕', color: '#a3e635', subs: { 'Одяг': '👕', 'Техніка': '💻' } },
-    'Подарунки': { icon: '🎁', color: '#fb7185', subs: {} },
-    'Інше': { icon: '📦', color: '#64748b', subs: {} }
+    'Їжа': { icon: 'apple', color: '#cf6a14', subs: { 'Магазини': 'cart', 'Ресторани': 'burger' } },
+    'Транспорт': { icon: 'bus', color: '#138a7a', subs: { 'Громадський': 'bus', 'Таксі': 'taxi' } },
+    'Житло': { icon: 'house', color: '#4a63cf', subs: { 'Оренда': 'key', 'Комуналка': 'bulb', 'Побут': 'spray', 'Меблі і декор': 'sofa' } },
+    'Підписки': { icon: 'phone', color: '#cf4283', subs: {} },
+    'Розваги': { icon: 'ticket', color: '#8855cc', subs: { 'Ігри': 'gamepad', 'Події': 'film' } },
+    'Догляд': { icon: 'scissors', color: '#1f86b8', subs: { 'Косметика': 'bottle', 'Салон': 'comb' } },
+    'Здоров\'я': { icon: 'heart', color: '#d0443a', subs: { 'Аптека': 'pill', 'Лікарі': 'medic' } },
+    'Речі': { icon: 'shirt', color: '#8a6850', subs: { 'Одяг': 'shirt', 'Техніка': 'laptop' } },
+    'Подарунки': { icon: 'gift', color: '#a3760a', subs: {} },
+    'Інше': { icon: 'box', color: '#6d727c', subs: {} }
 };
 const INCOME_CATS = ['Зарплата', 'Подарунок', 'Відсотки', 'Повернення', 'Переказ', 'Інше'];
-const INCOME_COLORS = { 'Зарплата': '#10b981', 'Подарунок': '#fb7185', 'Відсотки': '#f5a623', 'Повернення': '#3b82f6', 'Переказ': '#64748b', 'Інше': '#8b5cf6' };
+const INCOME_COLORS = { 'Зарплата': '#23854c', 'Подарунок': '#cf4283', 'Відсотки': '#a3760a', 'Повернення': '#1f86b8', 'Переказ': '#6d727c', 'Інше': '#8855cc' };
 const EXTRA_ICONS = {
-    'Зарплата': '💰', 'Відсотки': '📈', 'Подарунок': '🎁', 'Повернення': '↩️', 'Переказ': '⇄',
-    'Корекція': '🔧', '⚠️ Очікує конвертації': '⏳', 'Нерозподілене': '❓'
+    'Зарплата': 'cash', 'Відсотки': 'trend', 'Подарунок': 'gift', 'Повернення': 'back', 'Переказ': 'swap',
+    'Корекція': 'wrench', 'Корекція балансу': 'wrench', '⚠️ Очікує конвертації': 'hourglass', 'Нерозподілене': 'question'
 };
 const INBOX_CATS = ['Нерозподілене', '⚠️ Очікує конвертації'];
 const CORRECTION_CATS = ['Корекція', 'Корекція балансу'];
@@ -62,7 +62,7 @@ function getIcon(category) {
     if (EXTRA_ICONS[category]) return EXTRA_ICONS[category];
     const [parent, sub] = splitCategory(category);
     const group = EXPENSE_TREE[parent];
-    return group ? group.subs[sub] || group.icon : '💳';
+    return group ? group.subs[sub] || group.icon : 'card';
 }
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ESCAPES[ch]);
@@ -198,6 +198,8 @@ function unlock() {
     show($('app-screen'), true);
     $('app-screen').classList.add('flex');
     renderSecurity();
+    renderWallets();
+    $('header-over').textContent = headerOver(state.tab);
     flushQueue().finally(syncData);
 }
 
@@ -213,7 +215,7 @@ async function checkPin(pin) {
 
 function updatePinDots() {
     document.querySelectorAll('.pin-dot').forEach((dot, i) => {
-        dot.classList.toggle('bg-[#2d63f5]', i < currentPin.length);
+        dot.classList.toggle('bg-sumacc', i < currentPin.length);
         dot.classList.toggle('bg-sumcard', i >= currentPin.length);
     });
 }
@@ -232,9 +234,9 @@ function pressKey(key) {
 function buildNumpad() {
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 'ID', 0, 'C'].forEach(key => {
         const button = document.createElement('button');
-        button.className = 'h-16 flex items-center justify-center text-2xl font-bold bg-[#1c212b] rounded-2xl active:bg-[#2a2f3a] text-white';
-        button.innerHTML = key === 'ID' ? '<span class="text-sm text-sumblue font-bold">FaceID</span>'
-            : key === 'C' ? '<span class="text-xl font-bold text-red-400">C</span>' : key;
+        button.className = 'h-16 flex items-center justify-center text-2xl font-bold bg-sumsoft rounded-2xl active:bg-sumline text-sumink';
+        button.innerHTML = key === 'ID' ? '<span class="text-sm text-sumacc font-bold">FaceID</span>'
+            : key === 'C' ? '<span class="text-xl font-bold text-sumbad">C</span>' : key;
         button.onclick = () => pressKey(key);
         $('numpad').appendChild(button);
     });
@@ -414,6 +416,14 @@ const INVEST_TABS = { 'inv-capital': 'Капітал', 'inv-stocks': 'Акції
 const SUB_VIEWS = ['sub-transactions', 'inbox', 'settings', 'asset', 'invstats'];
 const VIEWS = [...Object.keys(EXPENSE_TABS), ...Object.keys(INVEST_TABS), ...SUB_VIEWS];
 
+function headerOver(tab) {
+    if (tab === 'analytics') return 'Куди йдуть гроші';
+    if (tab === 'achievements') return 'Твій прогрес';
+    const now = new Date();
+    const day = UK_DAYS[now.getDay()];
+    return `${day[0].toUpperCase()}${day.slice(1)}, ${now.getDate()} ${UK_MONTHS[now.getMonth()]}`;
+}
+
 function switchTab(tab) {
     state.tab = tab;
     const isSub = SUB_VIEWS.includes(tab);
@@ -422,7 +432,7 @@ function switchTab(tab) {
     if (isInvest) state.investTab = tab;
     VIEWS.forEach(view => show($(`view-${view}`), view === tab));
     [...Object.keys(EXPENSE_TABS), ...Object.keys(INVEST_TABS)].forEach(view => {
-        $(`nav-${view}`).classList.toggle('text-sumblue', view === tab);
+        $(`nav-${view}`).classList.toggle('text-sumacc', view === tab);
         $(`nav-${view}`).classList.toggle('text-sumtext', view !== tab);
     });
     if (isSub && tab !== 'sub-transactions') {
@@ -434,9 +444,11 @@ function switchTab(tab) {
     show($('sub-header'), isSub);
     show($('main-nav'), isExpense);
     show($('invest-nav'), isInvest);
-    show($('btn-add-modal'), tab === 'overview' || tab === 'analytics');
-    show($('btn-add-invest'), false);
-    if (isExpense) $('header-title').textContent = EXPENSE_TABS[tab];
+    $('btn-add-invest').classList.add('invisible');
+    if (isExpense) {
+        $('header-title').textContent = EXPENSE_TABS[tab];
+        $('header-over').textContent = headerOver(tab);
+    }
     if (isInvest) $('invest-title').textContent = INVEST_TABS[tab];
     if (tab === 'analytics') updateAnalytics();
     if (tab === 'achievements') { renderAchievements(); refreshCapital(); }
@@ -462,14 +474,65 @@ function closeSubView() {
 function renderBalances(total) {
     $('balance-display').innerHTML = `${fmtNumber(total)} <span class="text-lg font-semibold text-sumtext">PLN</span>`;
     Object.entries(ACCOUNTS).forEach(([name, account]) => paintBalance($(account.balanceId), state.balances[name]));
+    renderWallets();
 }
 
 function paintBalance(element, value) {
     const amount = round2(Number(value) || 0);
-    element.textContent = fmt(amount);
-    element.classList.toggle('text-[#10b981]', amount > 0);
-    element.classList.toggle('text-[#ef4444]', amount < 0);
+    element.textContent = fmtNumber(amount);
+    element.classList.toggle('text-sumink', amount > 0);
+    element.classList.toggle('text-sumbad', amount < 0);
     element.classList.toggle('text-sumtext', amount === 0);
+}
+
+// Щодня потрібні лише PKO і Monobank; решта рахунків ховається під кнопкою (стан пам'ятається на пристрої).
+const MAIN_ACCOUNTS = ['PKO', 'Monobank'];
+
+function walletsOpen() {
+    try { return localStorage.getItem(STORE.wallets) === 'open'; } catch { return false; }
+}
+
+function renderWallets() {
+    const open = walletsOpen();
+    const hidden = Object.keys(ACCOUNTS).filter(name => !MAIN_ACCOUNTS.includes(name));
+    const sum = round2(hidden.reduce((total, name) => total + (Number(state.balances[name]) || 0), 0));
+    show($('wallets-more'), open);
+    $('btn-wallets').setAttribute('aria-expanded', String(open));
+    $('wallets-label').textContent = open ? 'Згорнути' : `${hidden.map(name => ACCOUNTS[name].label).join(' і ')}${sum ? ` · ${fmtNumber(sum)}` : ''}`;
+    $('wallets-arrow').classList.toggle('rotate-180', open);
+}
+
+function toggleWallets() {
+    try { localStorage.setItem(STORE.wallets, walletsOpen() ? '' : 'open'); } catch (error) { console.error(error); }
+    renderWallets();
+}
+
+// Підсумок поточного місяця над гаманцями: різниця доходів і витрат та смужка категорій.
+function renderMonthSummary() {
+    const range = periodRange(newPeriod('month'));
+    const month = UK_MONTHS_NOM[range.start.getMonth()].toLowerCase();
+    const spent = statsInPeriod(range, 'Expense');
+    const total = sumAmounts(spent);
+    const income = sumAmounts(statsInPeriod(range, 'Income'));
+    const flow = round2(income - total);
+    show($('month-flow'), Boolean(total || income));
+    $('month-flow').textContent = `${flow > 0 ? '+' : flow < 0 ? '−' : ''}${fmt(Math.abs(flow))} за ${month}`;
+    $('month-flow').className = `inline-block text-xs font-semibold rounded-full px-3 py-1 ${flow < 0 ? 'text-sumbad bg-sumbad/10' : 'text-sumgood bg-sumgood/10'}`;
+    show($('month-card'), total > 0);
+    if (!(total > 0)) return;
+    const parents = sumBy(spent, tx => splitCategory(tx.category)[0]);
+    const color = name => (EXPENSE_TREE[name] || EXPENSE_TREE['Інше']).color;
+    $('month-card').innerHTML = `
+        <span class="flex justify-between items-baseline gap-2 text-sm font-semibold text-sumink"><span>Витрати за ${month}</span><span>${fmt(total)}</span></span>
+        <span class="flex gap-[3px]">${parents.map(([name, value]) => `<span class="block h-2.5 rounded-full min-w-[4px]" style="flex: ${value} 1 0; background-color: ${color(name)}"></span>`).join('')}</span>
+        <span class="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-sumtext">${parents.slice(0, 3).map(([name, value]) => `<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: ${color(name)}"></span>${esc(name)} ${fmtNumber(value).replace(/,\d\d$/, '')}</span>`).join('')}</span>`;
+}
+
+function openMonthStats() {
+    Object.assign(analytics.range, newPeriod('month'));
+    analytics.kind = 'Expense';
+    analytics.excluded.clear();
+    switchTab('analytics');
 }
 
 function dayHeaderHtml(date, sum) {
@@ -477,12 +540,12 @@ function dayHeaderHtml(date, sum) {
     const yesterday = new Date();
     yesterday.setDate(today.getDate() - 1);
     let title;
-    if (date.toDateString() === today.toDateString()) title = '<span class="text-base font-bold text-[#e2e4e9]">Сьогодні</span>';
-    else if (date.toDateString() === yesterday.toDateString()) title = '<span class="text-base font-bold text-[#e2e4e9]">Вчора</span>';
-    else title = `<div class="flex items-center gap-2"><span class="text-2xl font-normal text-[#e2e4e9]">${date.getDate()}</span><div class="flex flex-col"><span class="text-[13px] text-[#e2e4e9] leading-tight">${UK_DAYS[date.getDay()]}</span><span class="text-[11px] text-sumtext leading-tight">${UK_MONTHS[date.getMonth()]} ${date.getFullYear()}</span></div></div>`;
-    const color = sum > 0 ? 'text-[#10b981]' : sum < 0 ? 'text-[#ef4444]' : 'text-sumtext';
-    const total = sum === 0 ? '' : `${sum > 0 ? '+' : ''}${fmt(Math.abs(sum))}`;
-    return `<div class="flex justify-between items-end mb-2 mt-6 px-1 border-b border-[#1e2433] pb-2">${title}<div class="text-[15px] font-bold ${color}">${total}</div></div>`;
+    if (date.toDateString() === today.toDateString()) title = '<span class="text-sm font-semibold text-sumink">Сьогодні</span>';
+    else if (date.toDateString() === yesterday.toDateString()) title = '<span class="text-sm font-semibold text-sumink">Вчора</span>';
+    else title = `<span class="flex items-baseline gap-1.5"><span class="text-sm font-semibold text-sumink">${date.getDate()} ${UK_MONTHS[date.getMonth()]}${date.getFullYear() === today.getFullYear() ? '' : ` ${date.getFullYear()}`}</span><span class="text-xs text-sumtext">${UK_DAYS[date.getDay()]}</span></span>`;
+    const color = sum > 0 ? 'text-sumgood' : 'text-sumtext';
+    const total = sum === 0 ? '' : `${sum > 0 ? '+' : '−'}${fmt(Math.abs(sum))}`;
+    return `<div class="flex justify-between items-baseline gap-2 px-1 pb-1">${title}<span class="text-xs font-semibold ${color}">${total}</span></div>`;
 }
 
 // Операція чекає на тебе, якщо ще не має суми в PLN або категорії.
@@ -496,38 +559,33 @@ function amountText(tx) {
 
 function txHtml(tx, isInbox) {
     const isTransfer = tx.type === 'Transfer';
-    const isIncome = tx.type === 'Income';
-    const color = isIncome ? 'text-[#10b981]' : 'text-[#e2e4e9]';
+    const color = tx.type === 'Income' ? 'text-sumgood' : 'text-sumink';
     const category = isTransfer ? 'Переказ' : tx.category;
     const account = isTransfer ? `${tx.accountFrom} → ${tx.accountTo}` : (tx.accountFrom || tx.accountTo || 'Гаманець');
-    const description = tx.description ? `<span class="block text-[11px] text-sumtext mt-1 truncate italic">${esc(tx.description)}</span>` : '';
+    // Два рядки: що саме (опис або категорія), а під ним категорія й рахунок.
+    const title = tx.description || category;
+    const details = tx.description ? `${category} · ${account}` : account;
     return `
-    <div class="flex justify-between items-center py-3 px-2 active:bg-[#1c212c] rounded-2xl transition-colors cursor-pointer ${isInbox ? 'border-l-2 border-[#f5a623] pl-3' : ''}" data-tx="${esc(tx.id)}">
-        <div class="flex items-center gap-4 flex-1 min-w-0">
-            <div class="w-11 h-11 shrink-0 rounded-[14px] flex items-center justify-center text-[22px]" style="${tileStyle(txColor(tx))}">${getIcon(category)}</div>
-            <div class="flex-1 min-w-0 pr-2">
-                <p class="font-medium text-[#e2e4e9] text-[15px] leading-tight truncate">${esc(category)}</p>
-                <div class="flex items-center gap-1 mt-0.5">
-                    <svg class="w-[11px] h-[11px] text-sumtext shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                    <span class="text-[11px] font-medium text-sumtext truncate">${esc(account)}</span>
-                </div>
-                ${description}
+    <div class="flex justify-between items-center gap-3 py-2 px-1 min-h-[60px] active:bg-sumsoft rounded-2xl transition-colors cursor-pointer" data-tx="${esc(tx.id)}">
+        <div class="flex items-center gap-3 flex-1 min-w-0">
+            ${iconTile(getIcon(category), txColor(tx))}
+            <div class="flex-1 min-w-0">
+                <p class="font-semibold text-sumink text-[15px] leading-tight truncate">${esc(title)}</p>
+                <p class="text-xs text-sumtext mt-1 truncate">${esc(details)}</p>
             </div>
         </div>
-        <p class="font-bold text-[16px] tracking-tight shrink-0 ${color}">${amountText(tx)}</p>
+        <p class="font-semibold text-[15px] shrink-0 ${color}">${amountText(tx)}</p>
     </div>`;
 }
 
-// Тло значка в кольорі категорії.
-const tileStyle = color => `background-color: ${color}26`;
 function txColor(tx) {
-    if (tx.type === 'Transfer' || CORRECTION_CATS.includes(tx.category)) return '#64748b';
-    if (INBOX_CATS.includes(tx.category)) return '#f5a623';
-    if (tx.type === 'Income') return INCOME_COLORS[tx.category] || '#10b981';
+    if (tx.type === 'Transfer' || CORRECTION_CATS.includes(tx.category)) return '#6d727c';
+    if (INBOX_CATS.includes(tx.category)) return '#b26f08';
+    if (tx.type === 'Income') return INCOME_COLORS[tx.category] || '#23854c';
     return (EXPENSE_TREE[splitCategory(tx.category)[0]] || EXPENSE_TREE['Інше']).color;
 }
 
-const emptyHtml = text => `<div class="p-6 text-center text-sumtext text-sm font-medium border border-dashed border-[#2a2f3a] rounded-2xl mt-4">${text}</div>`;
+const emptyHtml = text => `<div class="p-6 text-center text-sumtext text-sm font-medium bg-sumcard rounded-[22px] mt-3">${text}</div>`;
 
 // Скільки днів історії малювати одразу: вся історія на кожне оновлення гальмує телефон.
 const DAYS_PER_PAGE = 30;
@@ -546,15 +604,16 @@ function renderList(list, containerId, { isInbox = false, emptyText = 'Нема�
     });
     const visible = [...days.values()].slice(0, DAYS_PER_PAGE * (listPages.get(containerId) || 1));
     const more = days.size > visible.length
-        ? `<button type="button" data-more="${containerId}" class="w-full mt-4 py-3 text-sm font-semibold text-sumblue bg-sumblue/10 rounded-xl">Показати ще (${days.size - visible.length} дн.)</button>`
+        ? `<button type="button" data-more="${containerId}" class="w-full mt-4 py-3 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">Показати ще (${days.size - visible.length} дн.)</button>`
         : '';
     $(containerId).innerHTML = days.size
-        ? visible.map(day => dayHeaderHtml(day.date, day.sum) + day.items.map(tx => txHtml(tx, isInbox)).join('')).join('') + more
+        ? visible.map(day => `<section class="bg-sumcard rounded-[22px] px-3 pt-3.5 pb-1.5 mt-3">${dayHeaderHtml(day.date, day.sum)}${day.items.map(tx => txHtml(tx, isInbox)).join('')}</section>`).join('') + more
         : emptyHtml(emptyText);
 }
 
 function renderTransactions() {
     const inbox = state.transactions.filter(needsReview);
+    renderMonthSummary();
     renderOverview();
     renderList(inbox, 'inbox-container', { isInbox: true, emptyText: 'Inbox порожній 🎉' });
     show($('inbox-badge'), inbox.length > 0);
@@ -644,8 +703,10 @@ function showSubView(title, label, amount, list) {
     $('sub-header-title').textContent = title;
     $('sub-view-lbl').textContent = label;
     $('sub-view-balance').textContent = fmt(amount);
-    $('sub-view-balance').classList.toggle('text-[#ef4444]', amount < 0);
-    $('sub-view-balance').classList.toggle('text-[#10b981]', amount >= 0);
+    $('sub-view-balance').classList.toggle('text-sumbad', amount < 0);
+    const income = state.subView.type === 'category' && analytics.kind === 'Income';
+    $('sub-view-balance').classList.toggle('text-sumgood', income);
+    $('sub-view-balance').classList.toggle('text-sumink', !income && amount >= 0);
     show($('sub-actions'), state.subView.type === 'account' && state.subView.name === 'PKO');
     show($('sub-summary'), state.subView.type === 'category');
     show($('sub-breakdown'), state.subView.type === 'category');
@@ -680,14 +741,14 @@ function openCategoryDetails(parent, sub = null) {
     const hasSubs = groups.some(([name]) => name !== NO_SUB);
     $('sub-breakdown').innerHTML = !hasSubs ? '' : groups.map(([name, sum]) => {
         const percent = total > 0 ? (sum / total) * 100 : 0;
-        const icon = getIcon(joinCategory(parent, name === NO_SUB ? '' : name));
+        const icon = iconSvg(getIcon(joinCategory(parent, name === NO_SUB ? '' : name)), categoryColor(parent), 20);
         return `
-        <div class="bg-[#151923] p-3 rounded-2xl cursor-pointer border ${name === sub ? 'border-sumblue' : 'border-transparent'} ${sub && name !== sub ? 'opacity-50' : ''}" data-sub="${esc(name)}">
+        <div class="bg-sumcard p-3 rounded-2xl cursor-pointer border ${name === sub ? 'border-sumacc' : 'border-transparent'} ${sub && name !== sub ? 'opacity-50' : ''}" data-sub="${esc(name)}">
             <div class="flex justify-between items-center mb-2">
-                <span class="text-sm font-semibold text-white">${icon} ${esc(name)}</span>
-                <span class="text-sm font-bold text-white">${fmt(sum)} <span class="text-[11px] text-sumtext">${percent.toFixed(0)}%</span></span>
+                <span class="flex items-center gap-2 text-sm font-semibold text-sumink">${icon}${esc(name)}</span>
+                <span class="text-sm font-bold text-sumink">${fmt(sum)} <span class="text-[11px] text-sumtext">${percent.toFixed(0)}%</span></span>
             </div>
-            <div class="w-full bg-[#1c212b] rounded-full h-[5px]"><div class="h-[5px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(parent)}"></div></div>
+            <div class="w-full bg-sumsoft rounded-full h-[5px]"><div class="h-[5px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(parent)}"></div></div>
         </div>`;
     }).join('');
     $('sub-summary').innerHTML = categorySummaryHtml(parent, total);
@@ -734,12 +795,12 @@ function selectValue(select, value) {
     select.value = value;
 }
 
-const parentOptions = () => Object.keys(EXPENSE_TREE).map(name => option(name, `${EXPENSE_TREE[name].icon} ${name}`)).join('');
+const parentOptions = () => Object.keys(EXPENSE_TREE).map(name => option(name)).join('');
 
 function fillSubcategories(selected) {
     const group = form.type === 'Expense' ? EXPENSE_TREE[$('form-acc2').value] : null;
     const subs = group ? Object.keys(group.subs) : [];
-    $('form-sub').innerHTML = subs.map(name => option(name, `${group.subs[name]} ${name}`)).join('') + option('', 'Без підкатегорії');
+    $('form-sub').innerHTML = subs.map(name => option(name)).join('') + option('', NO_SUB);
     if (selected) selectValue($('form-sub'), selected);
     else if (selected === '') $('form-sub').value = '';
     show($('sub-row'), subs.length > 0 || Boolean(selected));
@@ -754,20 +815,67 @@ function selectCategory(category) {
 
 const formCategory = () => form.type === 'Expense' ? joinCategory($('form-acc2').value, $('form-sub').value) : $('form-acc2').value;
 
+// Значення форми живуть у прихованих списках, а на екрані це плитки й кнопки.
+const ACCOUNT_UI = { 'PKO': ['card', '#2b57a8'], 'Monobank': ['phone', '#222427'], 'Готівка': ['cash', '#23854c'], 'Скарбничка': ['jar', '#a3760a'] };
+
+function chipsHtml(id, iconOf) {
+    const select = $(id);
+    return [...select.options].map(item => {
+        const active = item.value === select.value;
+        const icon = iconOf ? iconOf(item.value) : null;
+        return `<button type="button" data-choose="${id}" data-value="${esc(item.value)}" aria-pressed="${active}" class="flex items-center justify-center gap-1.5 min-h-[42px] min-w-0 px-3 rounded-full text-sm font-semibold whitespace-nowrap ${active ? 'bg-sumacc text-white' : 'bg-sumcard text-sumink'}">${icon ? iconSvg(icon[0], active ? '#ffffff' : icon[1], 18) : ''}${esc(id === 'form-sub' && !item.value ? 'Загально' : item.textContent)}</button>`;
+    }).join('');
+}
+
+function categoryTilesHtml() {
+    const select = $('form-acc2');
+    return [...select.options].map(({ value }) => {
+        const active = value === select.value;
+        const color = txColor({ type: form.type, category: value });
+        return `<button type="button" data-choose="form-acc2" data-value="${esc(value)}" aria-pressed="${active}" class="flex flex-col items-center gap-1 min-w-0 py-2 rounded-2xl ${active ? 'bg-sumsoft' : ''}" style="${active ? `box-shadow: inset 0 0 0 2px ${color}` : ''}">${iconTile(getIcon(value), color, 44)}<span class="max-w-full truncate text-[11px] leading-tight text-sumink ${active ? 'font-semibold' : ''}">${esc(value)}</span></button>`;
+    }).join('');
+}
+
+function renderPickers() {
+    const transfer = form.type === 'Transfer';
+    const account = name => ACCOUNT_UI[name];
+    const accountGrid = id => `grid gap-2 ${$(id).options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`;
+    $('form-acc1-chips').className = accountGrid('form-acc1');
+    $('form-acc1-chips').innerHTML = chipsHtml('form-acc1', account);
+    $('form-acc2-pick').className = transfer ? accountGrid('form-acc2') : 'grid grid-cols-5 gap-0.5 bg-sumcard rounded-[22px] p-1.5';
+    $('form-acc2-pick').innerHTML = transfer ? chipsHtml('form-acc2', account) : categoryTilesHtml();
+    const group = form.type === 'Expense' ? EXPENSE_TREE[$('form-acc2').value] : null;
+    $('form-sub-chips').innerHTML = chipsHtml('form-sub', name => group?.subs[name] ? [group.subs[name], group.color] : null);
+    // У переказі спершу «звідки», а в решті операцій головне — категорія.
+    $('acc1-row').style.order = transfer ? '1' : '3';
+}
+
+function onChoose(event) {
+    const choice = event.target.closest('[data-choose]');
+    if (!choice) return;
+    const select = $(choice.dataset.choose);
+    select.value = choice.dataset.value;
+    if (select.id === 'form-acc2') fillSubcategories();
+    renderPickers();
+}
+
 // Список для спліту: одразу «категорія + підкатегорія» в одному випадному меню.
 function splitCategoryOptions() {
     return Object.entries(EXPENSE_TREE).map(([parent, group]) => {
         const subs = Object.keys(group.subs);
-        if (!subs.length) return option(parent, `${group.icon} ${parent}`);
-        return `<optgroup label="${esc(parent)}">${subs.map(sub => option(joinCategory(parent, sub), `${group.subs[sub]} ${sub}`)).join('')}${option(parent, `${group.icon} ${parent} (загально)`)}</optgroup>`;
+        if (!subs.length) return option(parent);
+        return `<optgroup label="${esc(parent)}">${subs.map(sub => option(joinCategory(parent, sub), sub)).join('')}${option(parent, `${parent} (загально)`)}</optgroup>`;
     }).join('');
 }
+
+const TYPE_ACTIVE = { Expense: 'bg-sumexp', Income: 'bg-sumgood', Transfer: 'bg-sumacc' };
 
 function setFormType(type) {
     form.type = type;
     document.querySelectorAll('.tx-type-btn').forEach(button => {
         const active = button.id === `btn-type-${type.toLowerCase()}`;
-        button.classList.toggle('bg-sumcard', active);
+        Object.values(TYPE_ACTIVE).forEach(name => button.classList.remove(name));
+        if (active) button.classList.add(TYPE_ACTIVE[type]);
         button.classList.toggle('text-white', active);
         button.classList.toggle('text-sumtext', !active);
     });
@@ -780,6 +888,7 @@ function setFormType(type) {
         : type === 'Income' ? INCOME_CATS.map(c => option(c)).join('') : parentOptions();
     if (isTransfer) $('form-acc2').value = 'Скарбничка';
     fillSubcategories();
+    renderPickers();
     show($('split-module'), type === 'Expense' && Number(form.editing?.amount) > 0);
 }
 
@@ -807,8 +916,10 @@ function openTxModal(id) {
         selectValue($('form-acc1'), tx.type === 'Income' ? tx.accountTo : tx.accountFrom);
         if (tx.type === 'Transfer') selectValue($('form-acc2'), tx.accountTo);
         else selectCategory(tx.category);
+        renderPickers();
     }
     show($('tx-modal'), true);
+    $('tx-scroll').scrollTop = 0;
 }
 
 function closeTxModal() {
@@ -824,8 +935,8 @@ function toggleSplitMode() {
 
 function addSplitRow() {
     const row = document.createElement('div');
-    row.className = 'flex gap-2 items-center bg-[#1c212b] p-2 rounded-xl border border-[#2a2f3a]';
-    row.innerHTML = `<input type="number" inputmode="decimal" placeholder="Сума" class="w-24 bg-sumbg rounded-lg border border-[#2a2f3a] px-3 py-2 text-sm text-white font-bold split-amount focus:outline-none focus:border-sumblue"><select class="flex-1 bg-sumbg rounded-lg border border-[#2a2f3a] px-2 py-2 text-xs font-semibold text-white split-cat appearance-none focus:outline-none">${splitCategoryOptions()}</select><button type="button" class="text-red-400 font-black px-3">✕</button>`;
+    row.className = 'flex gap-2 items-center bg-sumsoft p-2 rounded-xl border border-sumline';
+    row.innerHTML = `<input type="number" inputmode="decimal" placeholder="Сума" class="w-24 bg-sumbg rounded-lg border border-sumline px-3 py-2 text-sm text-sumink font-bold split-amount focus:outline-none focus:border-sumacc"><select class="flex-1 bg-sumbg rounded-lg border border-sumline px-2 py-2 text-xs font-semibold text-sumink split-cat appearance-none focus:outline-none">${splitCategoryOptions()}</select><button type="button" class="text-sumbad font-black px-3">✕</button>`;
     row.querySelector('button').onclick = () => row.remove();
     $('split-container').appendChild(row);
 }
@@ -903,7 +1014,7 @@ const STATS_KINDS = { Expense: { title: 'Витрати', none: 'витрат' }
 const analytics = { chart: null, kind: 'Expense', range: newPeriod('month'), excluded: new Set(), total: 0 };
 
 const categoryColor = parent => analytics.kind === 'Income'
-    ? INCOME_COLORS[parent] || '#64748b'
+    ? INCOME_COLORS[parent] || '#727780'
     : (EXPENSE_TREE[parent] || EXPENSE_TREE['Інше']).color;
 
 // Попередній такий самий період. Незакінчений порівнюємо з тією ж кількістю днів.
@@ -932,7 +1043,7 @@ function rangeText({ start, end }) {
 }
 
 // Більші витрати червоні, більші доходи зелені.
-const changeColor = diff => (diff > 0) === (analytics.kind === 'Expense') ? 'text-[#ef4444]' : 'text-[#10b981]';
+const changeColor = diff => (diff > 0) === (analytics.kind === 'Expense') ? 'text-sumbad' : 'text-sumgood';
 const changeText = diff => `${diff > 0 ? '▲' : '▼'} ${fmt(Math.abs(diff))}`;
 
 function comparisonHtml(total, previousTotal, range) {
@@ -948,13 +1059,13 @@ function comparisonHtml(total, previousTotal, range) {
 const hasBudgets = () => analytics.kind === 'Expense' && analytics.range.type === 'month';
 const budgetFor = parent => hasBudgets() ? state.budgets[parent] || 0 : 0;
 const budgetLeftText = (sum, budget) => sum > budget
-    ? `<span class="text-[#ef4444]">перевищено на ${fmt(sum - budget)}</span>`
+    ? `<span class="text-sumbad">перевищено на ${fmt(sum - budget)}</span>`
     : `лишилось ${fmt(budget - sum)}`;
 
 function budgetBarHtml(parent, sum, budget) {
     const width = Math.min(100, (sum / budget) * 100);
-    const color = sum > budget ? '#ef4444' : categoryColor(parent);
-    return `<div class="w-full bg-[#1c212b] rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${width}%; background-color: ${color}"></div></div>
+    const color = sum > budget ? '#d0443a' : categoryColor(parent);
+    return `<div class="w-full bg-sumsoft rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${width}%; background-color: ${color}"></div></div>
         <p class="text-[11px] font-medium text-sumtext mt-2">Бюджет ${fmt(budget)} · ${budgetLeftText(sum, budget)}</p>`;
 }
 
@@ -964,8 +1075,8 @@ function categorySummaryHtml(parent, total) {
     const compare = range ? `<p class="text-xs font-semibold text-center">${comparisonHtml(total, previous, range)}</p>` : '';
     if (!hasBudgets()) return compare;
     const budget = budgetFor(parent);
-    const button = `<button data-budget class="w-full py-3 text-sm font-semibold text-sumblue bg-sumblue/10 rounded-xl">${budget ? 'Змінити бюджет' : 'Встановити бюджет на місяць'}</button>`;
-    return `${compare}<div class="bg-[#151923] p-3 rounded-2xl space-y-3">${budget ? `<div>${budgetBarHtml(parent, total, budget)}</div>` : ''}${button}</div>`;
+    const button = `<button data-budget class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">${budget ? 'Змінити бюджет' : 'Встановити бюджет на місяць'}</button>`;
+    return `${compare}<div class="bg-sumcard p-3 rounded-2xl space-y-3">${budget ? `<div>${budgetBarHtml(parent, total, budget)}</div>` : ''}${button}</div>`;
 }
 
 function openBudgetModal() {
@@ -992,16 +1103,20 @@ function statsInPeriod(range = periodRange(analytics.range), kind = analytics.ki
 }
 
 // Перемикач із сумами обох сторін і різницею між ними за вибраний період.
+const KIND_ACTIVE = { Expense: 'bg-sumexp', Income: 'bg-sumgood' };
+
 function statsKindHtml() {
     const totals = Object.fromEntries(Object.keys(STATS_KINDS).map(kind => [kind, sumAmounts(statsInPeriod(undefined, kind))]));
     const flow = round2(totals.Income - totals.Expense);
-    const buttons = Object.entries(STATS_KINDS).map(([kind, { title }]) => `
-        <button type="button" data-stats-kind="${kind}" class="py-2 rounded-xl ${kind === analytics.kind ? 'bg-sumbg' : ''}">
-            <span class="block text-xs font-medium ${kind === analytics.kind ? 'text-white' : 'text-sumtext'}">${title}</span>
-            <span class="block text-base font-bold ${kind === 'Income' ? 'text-[#10b981]' : 'text-[#ef4444]'}">${fmtNumber(totals[kind])}</span>
-        </button>`).join('');
-    return `<div class="grid grid-cols-2 gap-1 bg-sumcard p-1 rounded-2xl">${buttons}</div>
-        <p class="text-xs font-semibold text-sumtext text-center mt-2">Грошовий потік: <span class="${flow < 0 ? 'text-[#ef4444]' : 'text-[#10b981]'}">${flow > 0 ? '+' : flow < 0 ? '−' : ''}${fmt(Math.abs(flow))}</span></p>`;
+    const buttons = Object.entries(STATS_KINDS).map(([kind, { title }]) => {
+        const active = kind === analytics.kind;
+        return `<button type="button" data-stats-kind="${kind}" aria-pressed="${active}" class="py-2 rounded-2xl transition-colors ${active ? `${KIND_ACTIVE[kind]} text-white` : ''}">
+            <span class="block text-xs font-medium ${active ? 'text-white' : 'text-sumtext'}">${title}</span>
+            <span class="block text-base font-bold ${active ? 'text-white' : kind === 'Income' ? 'text-sumgood' : 'text-sumbad'}">${fmtNumber(totals[kind])}</span>
+        </button>`;
+    }).join('');
+    return `<div class="grid grid-cols-2 gap-1 bg-sumsoft p-1 rounded-[20px]">${buttons}</div>
+        <p class="text-xs font-semibold text-sumtext text-center mt-2">Грошовий потік: <span class="${flow < 0 ? 'text-sumbad' : 'text-sumgood'}">${flow > 0 ? '+' : flow < 0 ? '−' : ''}${fmt(Math.abs(flow))}</span></p>`;
 }
 
 function setStatsKind(kind) {
@@ -1027,7 +1142,7 @@ function drawChart(entries) {
             labels: empty ? ['Немає'] : entries.map(([category]) => category),
             datasets: [{
                 data: empty ? [1] : entries.map(([, sum]) => sum),
-                backgroundColor: empty ? ['#1e293b'] : entries.map(([category]) => categoryColor(category)),
+                backgroundColor: empty ? ['#dfded9'] : entries.map(([category]) => categoryColor(category)),
                 borderWidth: 0, spacing: empty ? 0 : 8
             }]
         },
@@ -1036,7 +1151,7 @@ function drawChart(entries) {
             onClick: (event, elements) => {
                 if (empty || !elements.length) return resetChartCenter();
                 const [category, sum] = entries[elements[0].index];
-                $('chart-icon-box').textContent = getIcon(category);
+                $('chart-icon-box').innerHTML = iconSvg(getIcon(category), categoryColor(category), 26);
                 show($('chart-icon-box'), true);
                 $('chart-lbl').textContent = category;
                 $('chart-val').textContent = ((sum / analytics.total) * 100).toFixed(0) + '%';
@@ -1051,17 +1166,17 @@ function categoryHtml(category, sum, previous) {
     const budget = budgetFor(category);
     const diff = previous === null ? 0 : round2(sum - previous);
     const bar = excluded ? '' : budget ? budgetBarHtml(category, sum, budget)
-        : `<div class="w-full bg-[#1c212b] rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
+        : `<div class="w-full bg-sumsoft rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
     const change = excluded || !diff ? '' : ` · <span class="${changeColor(diff)}">${changeText(diff)}</span>`;
     return `
-    <div class="bg-[#151923] p-4 rounded-[20px] mb-2 cursor-pointer ${excluded ? 'opacity-40' : ''}" data-category="${esc(category)}">
+    <div class="bg-sumcard p-4 rounded-[20px] mb-2 cursor-pointer ${excluded ? 'opacity-40' : ''}" data-category="${esc(category)}">
         <div class="flex justify-between items-center mb-2">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style="${tileStyle(categoryColor(category))}" data-toggle-category>${getIcon(category)}</div>
-                <span class="font-semibold text-white text-sm">${esc(category)}</span>
+                <div data-toggle-category>${iconTile(getIcon(category), categoryColor(category), 42)}</div>
+                <span class="font-semibold text-sumink text-sm">${esc(category)}</span>
             </div>
             <div class="text-right">
-                <div class="text-sm font-bold text-white">${fmt(sum)}</div>
+                <div class="text-sm font-bold text-sumink">${fmt(sum)}</div>
                 ${excluded ? '' : `<div class="text-[11px] font-semibold text-sumtext mt-0.5">${percent.toFixed(1).replace('.', ',')}%${change}</div>`}
             </div>
         </div>
@@ -1131,7 +1246,9 @@ $('btn-add-modal').onclick = () => openTxModal(null);
 $('btn-submit-tx').onclick = submitTx;
 $('btn-delete-tx').onclick = deleteTx;
 $('btn-setup').onclick = saveSetup;
-$('form-acc2').onchange = () => fillSubcategories();
+$('tx-modal').addEventListener('click', onChoose);
+$('btn-wallets').onclick = toggleWallets;
+$('month-card').onclick = openMonthStats;
 $('btn-invest-sync').onclick = $('btn-sync').onclick;
 $('btn-gear').onclick = openSettings;
 $('inbox-row').onclick = openInbox;

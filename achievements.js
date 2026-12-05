@@ -28,21 +28,39 @@ const achievementBadge = a => a.kind === 'repeat'
     : (a.total > 1 && a.done ? `${a.done}/${a.total}` : '');
 const isComplete = a => a.kind === 'tiers' && !a.next;
 const isStarted = a => a.kind === 'tiers' ? a.done > 0 : a.count > 0;
-const nextReward = a => isComplete(a) ? '' : a.kind === 'tiers' ? `+${a.next.xp} XP` : '';
 
-function achievementRow(a) {
-    const color = isComplete(a) ? '#2b8a50' : a.color;
+// Кругла медаль: кільце показує прогрес, а в разових досягнень його немає. Здобута зафарбована.
+function medal(a, size = 84) {
+    const started = isStarted(a);
+    const complete = isComplete(a);
+    const ring = !a.once;
+    const around = 2 * Math.PI * 40;
+    const share = complete ? 1 : a.progress;
+    const arc = complete ? '#f2c14e' : a.over ? '#ff8a7e' : lighten(a.color, 0.3);
+    const face = started
+        ? `<circle cx="44" cy="44" r="${ring ? 33 : 40}" fill="${a.color}"/><circle cx="44" cy="44" r="${ring ? 33 : 40}" fill="url(#medal-shine)"/>`
+        : `<circle cx="44" cy="44" r="${ring ? 33 : 39}" fill="#2f3347"${ring ? '' : ' stroke="#4a5068" stroke-width="2"'}/>`;
+    const track = ring ? '<circle cx="44" cy="44" r="40" fill="none" stroke="#353a50" stroke-width="6"/>' : '';
+    const progress = ring && share > 0.005
+        ? `<circle cx="44" cy="44" r="40" fill="none" stroke="${arc}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${Math.max(0.5, share * around)} ${around}" transform="rotate(-90 44 44)"/>`
+        : '';
+    return `<span class="relative block" style="width: ${size}px; height: ${size}px">
+        <svg width="${size}" height="${size}" viewBox="0 0 88 88" aria-hidden="true">${track}${progress}${face}</svg>
+        <span class="absolute inset-0 flex items-center justify-center ${started ? '' : 'opacity-60'}">${iconSvg(a.icon, started ? '#ffffff' : lighten(a.color), Math.round(size * 0.43))}</span>
+    </span>`;
+}
+
+function achievementMedal(a) {
     const badge = achievementBadge(a);
-    return `<button data-ach="${a.key}" class="w-full flex items-center gap-3 text-left p-3 rounded-[20px] border active:opacity-80" style="${tintStyle(isStarted(a) ? color : '#4a5068')}">
-        ${isStarted(a) ? solidTile(a.icon, color, 44) : iconTile(a.icon, a.color, 44)}
-        <span class="flex-1 min-w-0 space-y-1.5">
-            <span class="flex justify-between items-center gap-2">
-                <span class="text-sm font-semibold text-sumink truncate">${a.title}</span>
-                <span class="shrink-0 flex items-center gap-1.5">${a.accessory && ACCESSORIES[a.accessory] ? `<span class="flex items-center justify-center w-6 h-5 ${a.kind === 'repeat' && a.count ? '' : 'opacity-60'}">${accessorySvg(a.accessory, 22)}</span>` : ''}${badge ? `<span class="text-[11px] font-bold text-sumwarn bg-sumwarnbg rounded-full px-2 py-0.5">${badge}</span>` : ''}</span>
-            </span>
-            <span class="block">${bar(a.progress, isComplete(a) ? '#2b8a50' : a.over ? '#c2483e' : a.color)}</span>
-            <span class="flex justify-between gap-2 text-[11px] text-sumtext"><span class="truncate">${a.text}</span><span class="shrink-0">${nextReward(a)}</span></span>
+    const owned = a.accessory && ACCESSORIES[a.accessory];
+    return `<button data-ach="${a.key}" class="flex flex-col items-center text-center min-w-0 active:opacity-70">
+        <span class="relative">
+            ${medal(a)}
+            ${owned ? `<span class="absolute -top-1 -right-2 w-8 h-7 flex items-center justify-center rounded-full bg-sumbg border border-sumline">${accessorySvg(a.accessory, 22)}</span>` : ''}
+            ${badge ? `<span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[11px] leading-none font-bold text-sumwarn bg-sumwarnbg border border-sumwarn/40 rounded-full px-2 py-1">${badge}</span>` : ''}
         </span>
+        <span class="mt-2.5 text-xs font-semibold leading-tight ${isStarted(a) ? 'text-sumink' : 'text-sumtext'}">${a.title}</span>
+        <span class="mt-0.5 text-[10px] leading-tight ${a.over ? 'text-sumbad' : 'text-sumtext'}">${a.short}</span>
     </button>`;
 }
 
@@ -106,7 +124,7 @@ function renderAchievements() {
     }
     const groups = game.groups.map(group => [
         heading(group.title),
-        `<div class="space-y-2">${group.items.map(achievementRow).join('')}</div>`
+        card(`<div class="grid grid-cols-3 gap-x-2 gap-y-5 items-start">${group.items.map(achievementMedal).join('')}</div>`, '!px-3 !py-5')
     ].join('')).join('');
 
     $('quests-body').innerHTML = [
@@ -152,13 +170,13 @@ function fillAchievement() {
     const count = a.kind === 'repeat' ? `Виконано: ${a.count}` : a.kind === 'tiers' ? `Сходинки: ${a.done} з ${a.total}` : a.count !== undefined ? `Виконано тижнів: ${a.count}` : '';
     const reward = a.reward || (a.kind ? '' : `+${a.xp} XP`);
     $('ach-body').innerHTML = `
-        <div class="flex justify-center">${solidTile(a.icon, a.color, 72)}</div>
+        <div class="flex justify-center">${a.kind ? medal(a, 104) : solidTile(a.icon, a.color, 72)}</div>
         <div class="text-center space-y-1">
             <h2 class="text-xl font-bold text-sumink">${a.title}</h2>
             <p class="text-sm italic text-sumwarn">«${a.story}»</p>
         </div>
         <p class="text-sm text-sumtext text-center">${a.how}</p>
-        <div class="space-y-1.5">${bar(a.progress, a.over ? '#c2483e' : a.color)}<p class="text-xs text-sumtext text-center">${a.text}</p></div>
+        <div class="space-y-1.5">${a.once ? '' : bar(a.progress, a.over ? '#c2483e' : a.color)}<p class="text-xs text-sumtext text-center">${a.text}</p></div>
         ${reward || item ? `<div class="flex items-center justify-center gap-3 bg-sumbg rounded-2xl px-3 py-2">${item ? accessorySvg(a.accessory, 36) : ''}<span class="text-sm text-sumink">${reward || `Річ для кота: ${item.title.toLowerCase()}`}</span></div>` : ''}
         ${count ? `<p class="text-xs font-semibold text-sumtext">${count}</p>` : ''}
         <div class="space-y-1.5">${list}</div>`;

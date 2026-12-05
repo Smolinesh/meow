@@ -74,8 +74,11 @@ function tiered(stored, { value, proven = value, tiers, format = gameNum, ...inf
     let text = 'усі сходинки пройдено';
     if (next) text = value === null ? 'ще немає даних' : `${format(shown)} з ${format(next.goal)}`;
     if (next && value !== null && shown >= next.goal) text += ' · зарахується з кінцем місяця';
+    let short = 'пройдено';
+    if (next && value === null) short = 'немає даних';
+    else if (next) short = shown >= next.goal ? 'з кінцем місяця' : `ще ${format(Math.round((next.goal - shown) * 100) / 100)}`;
     return {
-        ...info, kind: 'tiers', steps: steps.map(t => ({ ...t, label: t.label || format(t.goal) })),
+        ...info, short, kind: 'tiers', steps: steps.map(t => ({ ...t, label: t.label || format(t.goal) })),
         done: steps.filter(t => t.done).length, total: steps.length, next,
         progress: next ? Math.max(0, Math.min(1, shown / next.goal)) : 1, text
     };
@@ -251,7 +254,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
         key: 'hamster', icon: 'jar', color: '#cf6a14', title: 'Хомʼяк',
         story: 'Щоки повні. У колесі не бігав, просто не витратив.', how: 'Відклади за місяць 20% доходу (мідь), 35% (срібло) або 50% (золото).',
         reward: '+100 / 150 / 200 XP за місяць', times: hamster.map(h => ({ id: h.id, when: h.when })),
-        progress: rate / 0.2, text: month.income ? `зараз ${Math.round(rate * 100)}% з 20%` : 'чекає на дохід'
+        progress: rate / 0.2, text: month.income ? `зараз ${Math.round(rate * 100)}% з 20%` : 'чекає на дохід', short: month.income ? `${Math.round(rate * 100)}% з 20%` : 'чекає на дохід'
     }));
     saving.push(tiered(stored, {
         key: 'plus', icon: 'trend', color: '#23854c', title: 'Плюсовий характер',
@@ -262,7 +265,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     const cheaper = closed.filter(m => m.previous.spent > 0 && m.spent <= m.previous.spent * 0.9).map(m => occurrence('cheaper', 'Дешевший за себе', m.key, 80));
     const limit = month.previous.spent * 0.9;
     saving.push(repeated({
-        key: 'cheaper', icon: 'down', color: '#1f86b8', title: 'Дешевший за себе',
+        key: 'cheaper', once: true, short: !limit ? 'ще нема з чим' : month.spent > limit ? 'ліміт вийшов' : `запас ${gameZl(limit - month.spent)}`, icon: 'down', color: '#1f86b8', title: 'Дешевший за себе',
         story: 'Переможений головний суперник: ти місяць тому.', how: 'Витрать за місяць щонайменше на 10% менше, ніж за попередній.',
         reward: '+80 XP щоразу', times: cheaper, over: limit > 0 && month.spent > limit,
         progress: limit ? month.spent / limit : 0, text: limit ? `витрачено ${gameNum(month.spent)} з ${gameZl(limit)}` : 'потрібен попередній місяць'
@@ -275,7 +278,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
         tiers: [['b-budgets', 1, 150], ['q-ninja-3', 3, 250], ['q-ninja-6', 6, 400], ['q-ninja-12', 12, 800]].map(([id, goal, xp]) => ({ id, goal, xp }))
     }));
     saving.push(repeated({
-        key: 'close', icon: 'bolt', color: '#a3760a', title: 'Впритул',
+        key: 'close', once: true, short: budgetNames.length ? 'в кінці місяця' : 'потрібен бюджет', icon: 'bolt', color: '#a3760a', title: 'Впритул',
         story: 'Кажи всім, що так і планував.', how: 'Закрий місяць, вклавшись у якийсь бюджет із залишком до 20 zł.',
         reward: '+80 XP і окуляри', accessory: 'glasses', times: closed.filter(m => m.tight).map(m => occurrence('close', 'Впритул', m.key, 80)),
         progress: 0, text: budgetNames.length ? 'перевіриться в кінці місяця' : 'спершу встанови бюджет'
@@ -290,7 +293,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     // ---------- Інвестиції ----------
     const investing = [];
     investing.push(tiered(stored, {
-        key: 'first', icon: 'brick', color: '#8a6850', title: 'Перший камінь',
+        key: 'first', once: true, icon: 'brick', color: '#8a6850', title: 'Перший камінь',
         story: 'Фундамент закладено. До піраміди ще трохи.', how: 'Запиши перше поповнення в інвестиціях або подушці.',
         value: Math.min(1, streak.best), tiers: [{ id: 'b-first-invest', goal: 1, xp: 50, label: 'перший внесок' }]
     }));
@@ -308,14 +311,14 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
         key: 'green', icon: 'cash', color: '#23854c', title: 'Зелена сотка',
         story: 'Франклін схвально киває.', how: 'Внески за місяць від $100 (мідь), $250 (срібло) або $500 (золото).',
         reward: '+50 / 100 / 150 XP за місяць', times: green,
-        progress: month.investedUSD / 100, text: `цього місяця ${gameUsd(month.investedUSD)} з $100`
+        progress: month.investedUSD / 100, short: `${gameUsd(month.investedUSD)} з $100`, text: `цього місяця ${gameUsd(month.investedUSD)} з $100`
     }));
     const salaryDays = incomes.filter(tx => tx.category === 'Зарплата' && tx.amount).map(tx => gameDayNumber(tx.day));
     const quick = months.filter(m => contributions.some(c => c.month === m.key && salaryDays.some(day => gameDayNumber(c.day) - day >= 0 && gameDayNumber(c.day) - day <= 2)));
     const lastSalary = salaryDays.filter(day => day <= gameDayNumber(today)).sort((a, b) => b - a)[0];
     const left = lastSalary === undefined ? -1 : lastSalary + 2 - gameDayNumber(today);
     investing.push(repeated({
-        key: 'salary', icon: 'hourglass', color: '#d0443a', title: 'Не встиг отямитись',
+        key: 'salary', once: true, short: quick.some(m => m.key === current) ? 'виконано' : left >= 0 ? (left ? `ще ${left} дн.` : 'сьогодні') : 'після зарплати', icon: 'hourglass', color: '#d0443a', title: 'Не встиг отямитись',
         story: 'Гроші думали, що погуляють.', how: 'Зроби внесок у день зарплати або протягом двох наступних днів.',
         reward: '+100 XP і метелик', accessory: 'bowtie', times: quick.map(m => occurrence('salary', 'Не встиг отямитись', m.key, 100)),
         progress: 0, text: quick.some(m => m.key === current) ? 'цього місяця виконано' : left >= 0 ? (left ? `встигнути за ${left} дн.` : 'сьогодні останній день') : 'чекає на зарплату'
@@ -338,7 +341,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     const sideMonths = months.filter(m => incomes.some(tx => tx.month === m.key && tx.category === SIDE_INCOME && tx.amount));
     const sideNow = gameSum(incomes.filter(tx => tx.month === current && tx.category === SIDE_INCOME), tx => tx.amount);
     earning.push(repeated({
-        key: 'side', icon: 'briefcase', color: '#138a7a', title: 'Друга труба',
+        key: 'side', once: true, short: sideNow ? gameZl(sideNow) : 'чекає', icon: 'briefcase', color: '#138a7a', title: 'Друга труба',
         story: 'Зарплата вперше відчула конкуренцію.', how: 'Отримай за місяць дохід із категорією «Підробіток».',
         reward: '+100 XP за місяць', times: sideMonths.map(m => occurrence('side', 'Друга труба', m.key, 100)),
         progress: sideNow ? 1 : 0, text: sideNow ? `цього місяця ${gameZl(sideNow)}` : 'цього місяця ще нічого'
@@ -348,7 +351,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     const before = earlier(current);
     const best = before.length ? Math.max(...before) : 0;
     earning.push(repeated({
-        key: 'record', icon: 'trophy', color: '#a3760a', title: 'Особистий рекорд',
+        key: 'record', short: before.length >= 3 && best ? `${Math.round(month.income / best * 100)}% рекорду` : `${before.length} з 3 міс.`, icon: 'trophy', color: '#a3760a', title: 'Особистий рекорд',
         story: 'Минулий ти просить поділитися секретом.', how: 'Заробити за місяць більше, ніж у будь-який попередній. Потрібно щонайменше три місяці для порівняння.',
         reward: '+150 XP і ланцюг', accessory: 'chain', times: records.map(m => occurrence('record', 'Особистий рекорд', m.key, 150)),
         progress: before.length >= 3 && best ? month.income / best : before.length / 3,
@@ -376,7 +379,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     }));
     const returned = months.filter(m => incomes.some(tx => tx.month === m.key && tx.category === 'Повернення' && tx.amount));
     earning.push(repeated({
-        key: 'boomerang', icon: 'back', color: '#8855cc', title: 'Бумеранг',
+        key: 'boomerang', once: true, short: returned.some(m => m.key === current) ? 'прилетіло' : 'чекає', icon: 'back', color: '#8855cc', title: 'Бумеранг',
         story: 'Гроші, які знають дорогу додому.', how: 'Отримай повернення грошей (категорія «Повернення»).',
         reward: '+20 XP за місяць', times: returned.map(m => occurrence('boomerang', 'Бумеранг', m.key, 20)),
         progress: returned.some(m => m.key === current) ? 1 : 0, text: returned.some(m => m.key === current) ? 'цього місяця прилетіло' : 'чекає'
@@ -386,7 +389,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     const special = [];
     const decembers = closed.filter(m => m.key.endsWith('-12') && m.income > m.spent);
     special.push(repeated({
-        key: 'december', icon: 'tree', color: '#23854c', title: 'Грудень пережитий',
+        key: 'december', once: true, short: now.getMonth() === 11 ? (month.income > month.spent ? 'поки в плюсі' : 'поки в мінусі') : 'у грудні', icon: 'tree', color: '#23854c', title: 'Грудень пережитий',
         story: 'Ялинка стоїть, гаманець теж.', how: 'Заверши грудень у плюсі. Раз на рік.',
         reward: '+200 XP', times: decembers.map(m => occurrence('december', 'Грудень пережитий', m.key, 200)),
         progress: now.getMonth() === 11 ? now.getDate() / 31 : 0,

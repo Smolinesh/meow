@@ -13,7 +13,6 @@ const RULES_SHEET = 'Rules';
 const ACCOUNTS = ['PKO', 'Monobank', 'Готівка', 'Скарбничка'];
 const TYPES = ['Expense', 'Income', 'Transfer'];
 const CAT_PENDING = '⚠️ Очікує конвертації';
-const CAT_UNSORTED = 'Нерозподілене';
 
 // ---------- Точки входу ----------
 
@@ -51,7 +50,6 @@ function handleAction_(p) {
     case 'split': return splitTx_(p);
   }
   if (p.source === 'pwa') return addFromApp_(p);
-  if (p.source === 'apple') return addFromApple_(p);
   throw new Error('invalid_request');
 }
 
@@ -137,16 +135,6 @@ function addFromApp_(p) {
   ]);
 }
 
-function addFromApple_(p) {
-  const type = p.type === 'Income' ? 'Income' : 'Expense';
-  const merchant = text_(p.merchant || 'Невідомий продавець', 200);
-  return appendOnce_([
-    Utilities.getUuid(), new Date(), type, requirePositive_(Math.abs(toNumber_(p.amount))),
-    type === 'Expense' ? 'PKO' : '', type === 'Income' ? 'PKO' : '',
-    categoryByRules_(merchant), merchant
-  ]);
-}
-
 // Сума в PLN лишається 0, доки ти не внесеш її вручну через Inbox.
 function addMonobank_(p) {
   const item = p.type === 'StatementItem' && p.data && p.data.statementItem;
@@ -225,15 +213,6 @@ function findTx_(id) {
     if (id && String(data[i][0]) === String(id)) return { sheet: sheet, rowNumber: i + 1, values: data[i] };
   }
   throw new Error('invalid_id_not_found');
-}
-
-function categoryByRules_(merchant) {
-  const sheet = spreadsheet_().getSheetByName(RULES_SHEET);
-  if (!sheet) return CAT_UNSORTED;
-  const lower = merchant.toLowerCase();
-  const match = sheet.getDataRange().getValues().slice(1)
-    .find(function (r) { return r[0] && lower.indexOf(String(r[0]).toLowerCase()) !== -1; });
-  return match ? String(match[1]) : CAT_UNSORTED;
 }
 
 // Текст, схожий на формулу, зберігаємо як звичайний текст.

@@ -6,12 +6,18 @@
  *   MONO_HOOK_SECRET  — секрет в адресі вебхука Monobank (створює setupSecrets)
  *   MONO_TOKEN        — токен Monobank API (вносиш вручну; для setMonobankWebhook і syncMonoAccounts)
  *   MONO_CARD_IDS,
- *   MONO_JAR_IDS      — списки карток і банок (створює syncMonoAccounts)
+ *   MONO_JAR_IDS,
+ *   MONO_CURRENCIES   — списки карток і банок та валюти карток (створює syncMonoAccounts)
  *   WEBAPP_URL        — адреса деплою …/exec (вносиш вручну, потрібна лише для setMonobankWebhook)
  */
 
 const TX_SHEET = 'Transactions';
 const RULES_SHEET = 'Rules';
+const BUDGETS_SHEET = 'Budgets';
+const PLN = 985;
+const CURRENCY_NAMES = { 980: 'UAH', 985: 'PLN', 840: 'USD', 978: 'EUR' };
+// Позначка в колонці I: суму вніс не ти, а Monobank. Такі рядки не вчать категорії.
+const AUTO_MARK = 'auto';
 const ACCOUNTS = ['PKO', 'Monobank', 'Готівка', 'Скарбничка'];
 const TYPES = ['Expense', 'Income', 'Transfer'];
 const CAT_PENDING = '⚠️ Очікує конвертації';
@@ -116,6 +122,7 @@ function handleAction_(p) {
     case 'delete': return deleteTx_(p);
     case 'edit': return editTx_(p);
     case 'split': return splitTx_(p);
+    case 'setBudget': return setBudget_(p);
   }
   if (p.source === 'pwa') return addFromApp_(p);
   throw new Error('invalid_request');
@@ -161,7 +168,7 @@ function readAll_() {
   transactions.sort(function (a, b) { return b.time - a.time; });
   transactions.forEach(function (tx) { delete tx.time; });
 
-  return { balance: total.toFixed(2), balances: balances, transactions: transactions };
+  return { balance: total.toFixed(2), balances: balances, transactions: transactions, budgets: readBudgets_() };
 }
 
 // ---------- Операції ----------
@@ -177,9 +184,39 @@ function addFromApp_(p) {
   ]);
 }
 
+// ---------- Бюджети (місячні, за батьківською категорією) ----------
+
+function readBudgets_() {
+  const sheet = spreadsheet_().getSheetByName(BUDGETS_SHEET);
+  const budgets = {};
+  if (!sheet) return budgets;
+  sheet.getDataRange().getValues().slice(1).forEach(function (row) {
+    const limit = toNumber_(row[1]);
+    if (row[0] && limit > 0) budgets[normalizeCategory_(row[0])] = limit;
+  });
+  return budgets;
+}
+
+// limit = 0 прибирає бюджет.
+function setBudget_(p) {
+  const category = requireCategory_(p.category);
+  const limit = toNumber_(p.limit) === 0 ? 0 : requirePositive_(p.limit);
+  let sheet = spreadsheet_().getSheetByName(BUDGETS_SHEET);
+  if (!sheet) {
+    sheet = spreadsheet_().insertSheet(BUDGETS_SHEET);
+    sheet.appendRow(['Category', 'Limit']);
+  }
+  const rows = sheet.getDataRange().getValues();
+  for (let i = rows.length - 1; i > 0; i--) {
+    if (normalizeCategory_(rows[i][0]) === category) sheet.deleteRow(i + 1);
+  }
+  if (limit) sheet.appendRow([safeCell_(category), limit]);
+  return ok_();
+}
+
 // ---------- Monobank ----------
 
-// Сума в PLN лишається 0, доки ти не внесеш її вручну через Inbox.
+// Суму в PLN беремо від банку, коли вона там є. Інакше лишається 0, доки ти не внесеш її через Inbox.
 function addMonobank_(p) {
   const data = p.type === 'StatementItem' && p.data;
   const item = data && data.statementItem;
@@ -188,8 +225,10 @@ function addMonobank_(p) {
   // Рух по банці дублює операцію з картки, тому записуємо тільки сторону картки.
   if (isJarAccount_(data.account)) return ok_({ skipped: 'jar' });
 
-  const uah = item.amount / 100;
-  const isExpense = uah < 0;
+  const accountCurrency = accountCurrency_(data.account);
+  const value = item.amount / 100;
+  const isExpense = value < 0;
+  const pln = plnAmount_(item, accountCurrency);
   const name = text_(item.description || 'Монобанк', 300);
   const comment = text_(item.comment, 150);
   const isCash = isExpense && MCC_CASH.indexOf(item.mcc) !== -1;
@@ -197,10 +236,26 @@ function addMonobank_(p) {
   const category = isCash ? 'Переказ' : categorize_(name, comment, type, item.mcc);
 
   return appendOnce_([
-    String(item.id), new Date(item.time * 1000), type, 0,
+    String(item.id), new Date(item.time * 1000), type, pln,
     isExpense ? 'Monobank' : '', isCash ? 'Готівка' : isExpense ? '' : 'Monobank',
-    category, name + ' (' + uah + ' UAH)' + (comment ? ' ' + comment : '')
+    category, name + ' (' + value + ' ' + (CURRENCY_NAMES[accountCurrency] || 'UAH') + ')' + (comment ? ' ' + comment : ''),
+    pln ? AUTO_MARK : ''
   ]);
+}
+
+// amount — у валюті картки, operationAmount — у валюті покупки.
+// Якщо картка злотова, беремо amount. Інакше operationAmount, але лише коли покупка в PLN
+// і суми справді різні: так ми не приймемо гривні за злоті.
+function plnAmount_(item, accountCurrency) {
+  if (accountCurrency === PLN) return Math.abs(item.amount) / 100;
+  const operation = item.operationAmount;
+  if (item.currencyCode !== PLN || !isFinite(operation) || Math.abs(operation) === Math.abs(item.amount)) return 0;
+  return Math.abs(operation) / 100;
+}
+
+function accountCurrency_(accountId) {
+  const found = listProperty_('MONO_CURRENCIES').filter(function (pair) { return pair.split(':')[0] === accountId; })[0];
+  return found ? Number(found.split(':')[1]) : 0;
 }
 
 // Порядок: доставка → твій аркуш Rules → як ти категоризував цього торговця раніше → вбудовані правила → MCC.
@@ -278,7 +333,7 @@ function learnedCategory_(name, type) {
   const recent = [];
   for (let i = rows.length - 1; i > 0 && recent.length < 5; i--) {
     const category = normalizeCategory_(rows[i][6]);
-    if (rows[i][2] === type && toNumber_(rows[i][3]) > 0 && ignored.indexOf(category) === -1 &&
+    if (rows[i][2] === type && toNumber_(rows[i][3]) > 0 && rows[i][8] !== AUTO_MARK && ignored.indexOf(category) === -1 &&
         merchantKey_(rows[i][7]) === key) recent.push(category);
   }
   const count = function (c) { return recent.filter(function (x) { return x === c; }).length; };
@@ -325,6 +380,8 @@ function editTx_(p) {
   if (p.description !== undefined) row[7] = text_(p.description, 500);
 
   found.sheet.getRange(found.rowNumber, 1, 1, 8).setValues([row.map(safeCell_)]);
+  // Після твоєї правки рядок вважається перевіреним.
+  if (found.values[8] === AUTO_MARK) found.sheet.getRange(found.rowNumber, 9, 1, 1).setValues([['']]);
   return ok_();
 }
 
@@ -505,5 +562,6 @@ function syncMonoAccounts() {
   const jars = ids(info.jars);
   props.setProperty('MONO_CARD_IDS', cards.join(','));
   props.setProperty('MONO_JAR_IDS', jars.join(','));
+  props.setProperty('MONO_CURRENCIES', (info.accounts || []).map(function (a) { return a.id + ':' + a.currencyCode; }).join(','));
   Logger.log('Карток і рахунків: ' + cards.length + ', банок: ' + jars.length);
 }

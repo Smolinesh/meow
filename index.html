@@ -137,6 +137,10 @@
                     </div>
                 </div>
             </div>
+            <div class="space-y-1 text-center text-xs font-semibold">
+                <div id="analytics-compare"></div>
+                <div id="analytics-budget" class="text-sumtext"></div>
+            </div>
             <div class="space-y-3" id="analytics-categories"></div>
         </main>
 
@@ -154,6 +158,7 @@
                 <span class="text-[10px] text-sumtext uppercase font-bold tracking-widest" id="sub-view-lbl">Поточний баланс</span>
                 <span class="text-sm text-[#10b981]" id="sub-view-balance">0.00 PLN</span>
             </div>
+            <div id="sub-summary" class="hidden space-y-3"></div>
             <div id="sub-breakdown" class="hidden space-y-2"></div>
             <div id="sub-transactions-container" class="space-y-1"></div>
         </main>
@@ -184,6 +189,20 @@
                 <p class="text-xs text-sumtext">Введіть фактичний залишок. Система створить коригуючу транзакцію.</p>
                 <div><label class="text-xs text-sumtext ml-1 block mb-1">Новий баланс (PLN)</label><input type="number" id="balance-input" inputmode="decimal" class="w-full bg-sumbg border border-[#2a2f3a] rounded-xl px-4 py-4 text-3xl font-bold text-center text-white focus:outline-none focus:border-sumblue"></div>
                 <button id="btn-save-balance" onclick="saveNewBalance()" class="w-full bg-sumblue text-white font-bold py-4 rounded-xl mt-2 active:opacity-80">Зберегти</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="budget-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex-col justify-end transition-opacity">
+        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb border-t border-[#2a2f3a]">
+            <div class="flex justify-between items-center mb-6 safe-pt mt-2">
+                <h2 id="budget-title" class="text-xl font-bold text-white">Бюджет</h2>
+                <button onclick="document.getElementById('budget-modal').classList.add('hidden')" class="p-2 text-sumtext bg-[#1c212b] rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+            </div>
+            <div class="space-y-4">
+                <div><label class="text-xs text-sumtext ml-1 block mb-1">Ліміт на місяць (PLN)</label><input type="number" id="budget-input" inputmode="decimal" class="w-full bg-sumbg border border-[#2a2f3a] rounded-xl px-4 py-4 text-3xl font-bold text-center text-white focus:outline-none focus:border-sumblue"></div>
+                <button id="btn-save-budget" class="w-full bg-sumblue text-white font-bold py-4 rounded-xl mt-2 active:opacity-80">Зберегти</button>
+                <button id="btn-remove-budget" class="hidden w-full py-3 text-sm font-semibold text-red-400 bg-red-500/10 rounded-xl">Прибрати бюджет</button>
             </div>
         </div>
     </div>

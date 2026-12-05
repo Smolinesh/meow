@@ -141,7 +141,7 @@ function showAuthScreen(message = '') {
     updatePinDots();
     show($('app-screen'), false);
     $('app-screen').classList.remove('flex');
-    ['tx-modal', 'balance-modal', 'period-modal'].forEach(id => show($(id), false));
+    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal'].forEach(id => show($(id), false));
     show($('auth-screen'), true);
     show($('setup-panel'), !isConfigured());
     show($('pin-panel'), isConfigured());
@@ -276,7 +276,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ===================== Дані та офлайн-черга =====================
 
-const state = { transactions: [], balances: {}, tab: 'overview', subView: { type: null, name: null, sub: null } };
+const state = { transactions: [], balances: {}, budgets: {}, tab: 'overview', subView: { type: null, name: null, sub: null } };
 
 function updateSyncButton(label) {
     const waiting = readList(STORE.queue).length;
@@ -291,6 +291,7 @@ async function syncData() {
         const data = await api({ action: 'list' });
         state.transactions = data.transactions;
         state.balances = data.balances;
+        state.budgets = data.budgets || {};
         renderBalances(data.balance);
         renderTransactions();
         updateAnalytics();
@@ -434,8 +435,8 @@ function dayHeaderHtml(date, sum) {
 const needsReview = tx => INBOX_CATS.includes(tx.category) || Number(tx.amount) === 0;
 
 function amountText(tx) {
-    const uah = !Number(tx.amount) && String(tx.description).match(/\((-?\d+(?:\.\d+)?) UAH\)/);
-    if (uah) return `${Math.abs(Number(uah[1])).toFixed(2)} UAH`;
+    const bank = !Number(tx.amount) && String(tx.description).match(/\((-?\d+(?:\.\d+)?) ([A-Z]{3})\)/);
+    if (bank) return `${Math.abs(Number(bank[1])).toFixed(2)} ${bank[2]}`;
     return (tx.type === 'Income' ? '+' : '') + fmt(Math.abs(tx.amount));
 }
 
@@ -493,6 +494,7 @@ function showSubView(title, label, amount, list) {
     $('sub-header-title').textContent = title;
     $('sub-view-lbl').textContent = label;
     $('sub-view-balance').textContent = fmt(amount);
+    show($('sub-summary'), state.subView.type === 'category');
     show($('sub-breakdown'), state.subView.type === 'category');
     renderList(list, 'sub-transactions-container');
 }
@@ -535,6 +537,7 @@ function openCategoryDetails(parent, sub = null) {
             <div class="w-full bg-[#1c212b] rounded-full h-[5px]"><div class="h-[5px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(parent)}"></div></div>
         </div>`;
     }).join('');
+    $('sub-summary').innerHTML = categorySummaryHtml(parent, total);
     const list = sub ? inParent.filter(tx => subName(tx) === sub) : inParent;
     showSubView(sub ? `${parent} · ${sub}` : parent, 'Витрати', sumAmounts(list), list);
 }
@@ -815,8 +818,84 @@ function getPeriodRange() {
     }
 }
 
-function expensesInPeriod() {
-    const { start, end } = getPeriodRange();
+// Попередній такий самий період. Незакінчений порівнюємо з тією ж кількістю днів.
+function comparisonRange() {
+    if (isFixedPeriod()) return null;
+    const current = getPeriodRange();
+    analytics.offset -= 1;
+    const previous = getPeriodRange();
+    analytics.offset += 1;
+    const now = new Date();
+    if (current.end > now) {
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const days = Math.round((today - current.start) / 864e5);
+        const start = previous.start;
+        const cut = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, 23, 59, 59, 999);
+        if (cut < previous.end) previous.end = cut;
+    }
+    return previous;
+}
+
+function rangeText({ start, end }) {
+    const year = end.getFullYear() === new Date().getFullYear() ? '' : ` ${end.getFullYear()}`;
+    const day = date => `${date.getDate()} ${UK_MONTHS[date.getMonth()]}`;
+    if (start.toDateString() === end.toDateString()) return day(end) + year;
+    if (start.getMonth() === end.getMonth()) return `${start.getDate()}–${day(end)}${year}`;
+    return `${day(start)} – ${day(end)}${year}`;
+}
+
+const changeColor = diff => diff > 0 ? 'text-[#ef4444]' : 'text-[#10b981]';
+const changeText = diff => `${diff > 0 ? '▲' : '▼'} ${fmt(Math.abs(diff))}`;
+
+function comparisonHtml(total, previousTotal, range) {
+    if (!range) return '';
+    if (!previousTotal) return `<span class="text-sumtext">За ${rangeText(range)} витрат не було</span>`;
+    const diff = round2(total - previousTotal);
+    if (!diff) return `<span class="text-sumtext">Стільки ж, як за ${rangeText(range)}</span>`;
+    const percent = Math.round((diff / previousTotal) * 100);
+    return `<span class="${changeColor(diff)}">${changeText(diff)} (${percent > 0 ? '+' : ''}${percent}%)</span> <span class="text-sumtext">проти ${rangeText(range)}</span>`;
+}
+
+// Бюджети місячні, тому показуються лише в місячному вигляді.
+const budgetFor = parent => analytics.period === 'month' ? state.budgets[parent] || 0 : 0;
+const budgetLeftText = (sum, budget) => sum > budget
+    ? `<span class="text-[#ef4444]">перевищено на ${fmt(sum - budget)}</span>`
+    : `лишилось ${fmt(budget - sum)}`;
+
+function budgetBarHtml(parent, sum, budget) {
+    const width = Math.min(100, (sum / budget) * 100);
+    const color = sum > budget ? '#ef4444' : categoryColor(parent);
+    return `<div class="w-full bg-[#1c212b] rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${width}%; background-color: ${color}"></div></div>
+        <p class="text-[11px] font-medium text-sumtext mt-2">Бюджет ${fmt(budget)} · ${budgetLeftText(sum, budget)}</p>`;
+}
+
+function categorySummaryHtml(parent, total) {
+    const range = comparisonRange();
+    const previous = range ? sumAmounts(expensesInPeriod(range).filter(tx => splitCategory(tx.category)[0] === parent)) : 0;
+    const compare = range ? `<p class="text-xs font-semibold text-center">${comparisonHtml(total, previous, range)}</p>` : '';
+    if (analytics.period !== 'month') return compare;
+    const budget = budgetFor(parent);
+    const button = `<button data-budget class="w-full py-3 text-sm font-semibold text-sumblue bg-sumblue/10 rounded-xl">${budget ? 'Змінити бюджет' : 'Встановити бюджет на місяць'}</button>`;
+    return `${compare}<div class="bg-[#151923] p-3 rounded-2xl space-y-3">${budget ? `<div>${budgetBarHtml(parent, total, budget)}</div>` : ''}${button}</div>`;
+}
+
+function openBudgetModal() {
+    const budget = state.budgets[state.subView.name] || 0;
+    $('budget-title').textContent = `Бюджет: ${state.subView.name}`;
+    $('budget-input').value = budget || '';
+    show($('btn-remove-budget'), Boolean(budget));
+    show($('budget-modal'), true);
+}
+
+function saveBudget(button, remove) {
+    const limit = remove ? 0 : round2(parseFloat($('budget-input').value));
+    if (!remove && !(limit > 0)) return alert('Введіть суму');
+    if (!onlineOnly()) return;
+    runAction(button, () => api({ action: 'setBudget', category: state.subView.name, limit }), () => show($('budget-modal'), false));
+}
+
+function expensesInPeriod(range = getPeriodRange()) {
+    const { start, end } = range;
     return state.transactions.filter(tx => {
         const date = parseTxDate(tx.date);
         return tx.type === 'Expense' && Number(tx.amount) > 0 && !CORRECTION_CATS.includes(tx.category) && date >= start && date <= end;
@@ -857,10 +936,14 @@ function drawChart(entries) {
     });
 }
 
-function categoryHtml(category, sum) {
+function categoryHtml(category, sum, previous) {
     const excluded = analytics.excluded.has(category);
     const percent = !excluded && analytics.total > 0 ? (sum / analytics.total) * 100 : 0;
-    const bar = excluded ? '' : `<div class="w-full bg-[#1c212b] rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
+    const budget = budgetFor(category);
+    const diff = previous === null ? 0 : round2(sum - previous);
+    const bar = excluded ? '' : budget ? budgetBarHtml(category, sum, budget)
+        : `<div class="w-full bg-[#1c212b] rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
+    const change = excluded || !diff ? '' : ` · <span class="${changeColor(diff)}">${changeText(diff)}</span>`;
     return `
     <div class="bg-[#151923] p-4 rounded-[20px] mb-2 cursor-pointer ${excluded ? 'opacity-40' : ''}" data-category="${esc(category)}">
         <div class="flex justify-between items-center mb-2">
@@ -870,7 +953,7 @@ function categoryHtml(category, sum) {
             </div>
             <div class="text-right">
                 <div class="text-sm font-bold text-white">${fmt(sum)}</div>
-                ${excluded ? '' : `<div class="text-[11px] font-semibold text-sumtext mt-0.5">${percent.toFixed(1)}%</div>`}
+                ${excluded ? '' : `<div class="text-[11px] font-semibold text-sumtext mt-0.5">${percent.toFixed(1)}%${change}</div>`}
             </div>
         </div>
         ${bar}
@@ -884,13 +967,29 @@ function updateAnalytics() {
     $('btn-period-next').disabled = !canGoForward();
     ['btn-period-prev', 'btn-period-next'].forEach(id => { $(id).style.opacity = $(id).disabled ? '0.3' : '1'; });
 
-    const sorted = sumBy(expensesInPeriod(), tx => splitCategory(tx.category)[0]);
-    const active = sorted.filter(([category]) => !analytics.excluded.has(category));
+    const parentOf = tx => splitCategory(tx.category)[0];
+    const sorted = sumBy(expensesInPeriod(), parentOf);
+    // Категорії з бюджетом видно навіть без витрат.
+    Object.keys(state.budgets).forEach(parent => {
+        if (budgetFor(parent) && !sorted.some(([category]) => category === parent)) sorted.push([parent, 0]);
+    });
+    const active = sorted.filter(([category, sum]) => sum > 0 && !analytics.excluded.has(category));
     analytics.total = active.reduce((sum, [, value]) => sum + value, 0);
+
+    const previousRange = comparisonRange();
+    const previous = new Map(previousRange ? sumBy(expensesInPeriod(previousRange), parentOf) : []);
+    const previousTotal = [...previous].reduce((sum, [category, value]) => analytics.excluded.has(category) ? sum : sum + value, 0);
+    $('analytics-compare').innerHTML = comparisonHtml(analytics.total, previousTotal, previousRange);
+
+    const budgeted = sorted.filter(([category]) => budgetFor(category));
+    const limit = budgeted.reduce((sum, [category]) => sum + budgetFor(category), 0);
+    const spent = budgeted.reduce((sum, [, value]) => sum + value, 0);
+    $('analytics-budget').innerHTML = limit ? `У бюджетах: ${fmt(spent)} з ${fmt(limit)}` : '';
 
     resetChartCenter();
     drawChart(active);
-    $('analytics-categories').innerHTML = sorted.map(([category, sum]) => categoryHtml(category, sum)).join('');
+    $('analytics-categories').innerHTML = sorted
+        .map(([category, sum]) => categoryHtml(category, sum, previousTotal ? previous.get(category) || 0 : null)).join('');
 }
 
 function toggleCategory(category) {
@@ -905,6 +1004,7 @@ document.addEventListener('click', event => {
     const target = event.target;
     const tx = target.closest('[data-tx]');
     if (tx) return openTxModal(tx.dataset.tx);
+    if (target.closest('[data-budget]')) return openBudgetModal();
     const sub = target.closest('[data-sub]');
     if (sub) return openCategoryDetails(state.subView.name, sub.dataset.sub === state.subView.sub ? null : sub.dataset.sub);
     const category = target.closest('[data-category]');
@@ -919,6 +1019,8 @@ $('btn-submit-tx').onclick = submitTx;
 $('btn-delete-tx').onclick = deleteTx;
 $('btn-setup').onclick = saveSetup;
 $('form-acc2').onchange = () => fillSubcategories();
+$('btn-save-budget').onclick = () => saveBudget($('btn-save-budget'), false);
+$('btn-remove-budget').onclick = () => saveBudget($('btn-remove-budget'), true);
 
 buildNumpad();
 showAuthScreen();

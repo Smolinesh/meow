@@ -157,14 +157,15 @@ const shortDay = day => day.slice(8, 10) + '.' + day.slice(5, 7);
 
 function pkoRowHtml(item, selectable) {
     const checked = pkoState.selected.has(item.key);
-    const title = item.type === 'Transfer' ? `${item.accountFrom} → ${item.accountTo}` : item.category;
-    const note = item.match ? `<span class="block text-[11px] text-sumwarn mt-1 truncate">вже є: ${shortDay(item.match.date)} · ${esc(item.match.category)} · ${esc(item.match.description)}</span>` : '';
+    const category = currentCategory(item.category);
+    const title = item.type === 'Transfer' ? `${item.accountFrom} → ${item.accountTo}` : category;
+    const note = item.match ? `<span class="block text-[11px] text-sumwarn mt-1 truncate">вже є: ${shortDay(item.match.date)} · ${esc(currentCategory(item.match.category))} · ${esc(item.match.description)}</span>` : '';
     const box = selectable ? `<input type="checkbox" data-pko="${esc(item.key)}" ${checked ? 'checked' : ''} class="w-5 h-5 shrink-0">` : '';
     return `
     <label class="flex items-center gap-3 bg-sumbg rounded-xl px-3 py-2">
         ${box}
         <span class="flex-1 min-w-0">
-            <span class="flex items-center gap-1.5 text-sm font-medium text-sumink min-w-0"><span class="shrink-0">${iconSvg(getIcon(item.type === 'Transfer' ? 'Переказ' : item.category), txColor(item), 18)}</span><span class="truncate">${esc(item.description)}</span></span>
+            <span class="flex items-center gap-1.5 text-sm font-medium text-sumink min-w-0"><span class="shrink-0">${iconSvg(getIcon(item.type === 'Transfer' ? 'Переказ' : category), txColor({ ...item, category }), 18)}</span><span class="truncate">${esc(item.description)}</span></span>
             <span class="block text-[11px] text-sumtext truncate">${shortDay(item.date)} · ${esc(title)}</span>
             ${note}
         </span>

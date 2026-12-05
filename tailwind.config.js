@@ -5,18 +5,18 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                sumbg: '#ecebe8',      // тло
-                sumcard: '#fafaf8',    // картки
-                sumsoft: '#e5e4df',    // заглиблення, натиснуте
-                sumline: '#dddcd6',    // рамки
-                sumink: '#222427',     // основний текст
-                sumtext: '#5a5e64',    // другорядний текст
+                sumbg: '#e8ebf6',      // тло
+                sumcard: '#ffffff',    // картки
+                sumsoft: '#dce0f0',    // заглиблення, натиснуте
+                sumline: '#d3d8ea',    // рамки
+                sumink: '#1f2133',     // основний текст
+                sumtext: '#555a70',    // другорядний текст
                 sumacc: '#5154d4',     // акцент інтерфейсу
                 sumgood: '#1d7249',    // дохід, плюс
                 sumbad: '#b93a2f',     // мінус, видалення
                 sumexp: '#c24a33',     // увімкнені «Витрати»
                 sumwarn: '#845400',    // увага
-                sumwarnbg: '#f6ebcb'
+                sumwarnbg: '#ffecb8'
             },
             fontFamily: { sans: ['Onest', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'] }
         }

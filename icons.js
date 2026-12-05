@@ -56,7 +56,17 @@ function iconTile(name, color, size = 44) {
     return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}1f">${iconSvg(name, color, Math.round(size * 0.64))}</span>`;
 }
 
+// Суцільна плитка з білим значком: для того, що має виділятися серед сусідів.
+function solidTile(name, color, size = 44) {
+    return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}">${iconSvg(name, '#ffffff', Math.round(size * 0.62))}</span>`;
+}
+
+// Біла картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
+const tintStyle = color => `background-color: #ffffff; background-image: linear-gradient(${color}14, ${color}14); border-color: ${color}38`;
+// Насичений блок із білим текстом. Перший колір лишається, якщо телефон не вміє color-mix.
+const heroStyle = color => `background-color: ${color}; background-image: linear-gradient(135deg, color-mix(in srgb, ${color} 94%, #ffffff), color-mix(in srgb, ${color} 64%, #17183a))`;
+
 // Значки, що стоять прямо в розмітці сторінки: <span data-icon="cash" data-color="#23854c">.
 if (typeof document !== 'undefined') {
-    document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = iconTile(element.dataset.icon, element.dataset.color, 40); });
+    document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = iconTile(element.dataset.icon, element.dataset.color, Number(element.dataset.size) || 40); });
 }

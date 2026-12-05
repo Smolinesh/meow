@@ -17,6 +17,9 @@ const pnlColor = value => value > 0.005 ? 'text-sumgood' : value < -0.005 ? 'tex
 const bar = (share, color = '#5154d4') => `<div class="w-full bg-sumsoft rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${Math.max(0, Math.min(100, share * 100))}%; background-color: ${color}"></div></div>`;
 const heading = (title, right = '') => `<div class="flex justify-between items-end px-1"><h2 class="text-sm font-medium text-sumink">${title}</h2><span class="text-sm font-medium text-sumtext">${right}</span></div>`;
 const card = (html, extra = '') => `<div class="bg-sumcard p-4 rounded-[20px] space-y-3 ${extra}">${html}</div>`;
+// Картка, підфарбована в колір теми, і насичений блок із білим текстом для головного на екрані.
+const tintCard = (color, html) => `<div class="p-4 rounded-[20px] border space-y-3" style="${tintStyle(color)}">${html}</div>`;
+const heroCard = (color, html) => `<div class="p-4 rounded-[24px] space-y-2.5 text-white" style="${heroStyle(color)}">${html}</div>`;
 const dayText = day => day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : '';
 
 // ---------- Завантаження ----------
@@ -101,7 +104,7 @@ function renderAchievements() {
         </div>`;
     }).join('');
     const badges = game.badges.map(b => `
-        <div class="bg-sumcard rounded-2xl p-3 text-center ${b.done ? '' : 'opacity-40'}">
+        <div class="rounded-2xl p-3 text-center border ${b.done ? '' : 'opacity-45'}" style="${tintStyle(b.done ? '#a3760a' : '#6d727c')}">
             <div class="text-2xl">${b.icon}</div>
             <div class="text-[11px] font-semibold text-sumink leading-tight mt-1">${b.title}</div>
             <div class="text-[10px] text-sumtext leading-tight mt-1">${b.done ? 'отримано' : b.hint}</div>
@@ -116,15 +119,15 @@ function renderAchievements() {
         .map(a => `<div class="flex justify-between text-xs"><span class="text-sumtext truncate">${esc(a.title)}</span><span class="text-sumwarn shrink-0">+${a.xp} XP</span></div>`).join('');
 
     $('quests-body').innerHTML = [
-        card(`<div class="text-center space-y-2">
+        heroCard('#c2620f', `<div class="text-center space-y-2">
             <div class="text-6xl">${game.pet.icon}</div>
-            <p class="text-xl font-bold text-sumink">${game.pet.title}</p>
-            <p class="text-xs text-sumtext">Рівень ${game.pet.level} · ${num(game.xp, 0)} XP · до наступного ${num(game.pet.next - game.xp, 0)}</p>
-            ${bar(game.pet.progress, '#d6701a')}
-            <p class="text-xs text-sumink">🧘 Спокійна серія: ${game.calmStreak} дн. · 🔥 Внески поспіль: ${game.investStreak} міс.</p>
-            <p class="text-[11px] text-sumtext">Дні пораховано до ${shortDay(game.horizon)}${game.waitingForPko ? ' (остання операція PKO; імпортуй свіжу виписку)' : ''}.</p>
+            <p class="text-xl font-bold">${game.pet.title}</p>
+            <p class="text-xs">Рівень ${game.pet.level} · ${num(game.xp, 0)} XP · до наступного ${num(game.pet.next - game.xp, 0)}</p>
+            <div class="w-full bg-white/30 rounded-full h-[6px]"><div class="h-[6px] rounded-full bg-white" style="width: ${Math.max(0, Math.min(100, game.pet.progress * 100))}%"></div></div>
+            <p class="text-xs">🧘 Спокійна серія: ${game.calmStreak} дн. · 🔥 Внески поспіль: ${game.investStreak} міс.</p>
+            <p class="text-[11px] text-white/85">Дні пораховано до ${shortDay(game.horizon)}${game.waitingForPko ? ' (остання операція PKO; імпортуй свіжу виписку)' : ''}.</p>
         </div>`),
-        heading('Квести місяця'), card(quests),
+        heading('Квести місяця'), tintCard('#5154d4', quests),
         heading('Досягнення', `${game.badges.filter(b => b.done).length}/${game.badges.length}`), `<div class="grid grid-cols-3 gap-2">${badges}</div>`,
         heading('Мої перки'), card(`${perks}
             <div class="flex gap-2"><input id="perk-input" maxlength="60" placeholder="Напр.: Технолог CAM" class="flex-1 min-w-0 bg-sumbg border border-sumline rounded-xl px-3 py-2 text-base text-sumink focus:outline-none focus:border-sumacc"><button id="btn-add-perk" class="px-4 text-sm font-semibold text-sumacc bg-sumacc/10 rounded-xl">Додати</button></div>`),

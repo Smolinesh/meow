@@ -3,8 +3,8 @@
   "short_name": "Meow",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ecebe8",
-  "theme_color": "#ecebe8",
+  "background_color": "#e8ebf6",
+  "theme_color": "#e8ebf6",
   "icons": [
     {
       "src": "icons/icon-192.png",

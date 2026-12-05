@@ -42,9 +42,6 @@ const CORRECTION_CATS = ['Корекція', 'Корекція балансу'];
 const NO_SUB = 'Без підкатегорії';
 
 const UK_DAYS = ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'п\'ятниця', 'субота'];
-const UK_MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-const UK_MONTHS_NOM = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
-
 // ===================== Утиліти =====================
 
 const $ = id => document.getElementById(id);
@@ -116,8 +113,12 @@ const ERROR_TEXT = {
     invalid_op_order: 'Спочатку видали пізніші продажі чи зняття.',
     invalid_asset_not_empty: 'Спочатку обнули актив (продаж, зняття або залишок 0).',
     invalid_asset_locked: 'В активу вже є операції: валюту й тип змінити не можна.',
+    invalid_cash: 'Стільки вільних грошей там немає.',
+    invalid_cash_order: 'Спочатку видали пізніші операції, які витратили ці гроші.',
+    invalid_price_unknown: 'Ціни ще немає: впиши, скільки за це заплачено.',
+    invalid_rate: 'Не вдалося отримати курс валюти. Спробуй пізніше.',
     invalid_symbol: 'Тікер має вигляд БІРЖА:ТІКЕР, лише латиниця та цифри.',
-    invalid_investment_row: 'Це операція капіталу. Змінюй її у вкладці «Капітал».',
+    invalid_investment_row: 'Це операція інвестицій. Змінюй її у розділі «Інвестиції».',
     invalid_link: 'Цей запис не можна прив’язати. Онови список і вибери ще раз.',
     invalid_stale_statement: 'У застосунку є новіші операції PKO, ніж у виписці. Вирівнювати до неї не можна.',
     invalid_statement: 'Не вдалося прийняти виписку.'
@@ -150,7 +151,7 @@ function showAuthScreen(message = '') {
     updatePinDots();
     show($('app-screen'), false);
     $('app-screen').classList.remove('flex');
-    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal', 'pko-modal', 'asset-modal', 'op-modal', 'capset-modal', 'toast'].forEach(id => show($(id), false));
+    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal', 'pko-modal', 'asset-modal', 'op-modal', 'value-modal', 'pick-modal', 'capset-modal', 'toast'].forEach(id => show($(id), false));
     show($('auth-screen'), true);
     show($('setup-panel'), !isConfigured());
     show($('pin-panel'), isConfigured());
@@ -257,7 +258,7 @@ async function enableFaceId() {
 
 async function loginWithFaceId() {
     const saved = localStorage.getItem(STORE.passkey);
-    if (!saved) return alert('Спочатку увійди за PIN і увімкни Face ID у вкладці «Безпека».');
+    if (!saved) return alert('Спочатку увійди за PIN і увімкни Face ID в налаштуваннях (шестерня вгорі).');
     try {
         await navigator.credentials.get({
             publicKey: {
@@ -272,8 +273,11 @@ async function loginWithFaceId() {
     }
 }
 
+// Кнопка Face ID потрібна лише доти, доки його не ввімкнено.
 function renderSecurity() {
-    $('btn-faceid').textContent = localStorage.getItem(STORE.passkey) ? 'Face ID увімкнено (налаштувати знову)' : 'Увімкнути Face ID';
+    const enabled = Boolean(localStorage.getItem(STORE.passkey));
+    show($('btn-faceid'), !enabled);
+    show($('faceid-on'), enabled);
 }
 
 function confirmForget() {
@@ -287,11 +291,12 @@ document.addEventListener('visibilitychange', () => {
 
 // ===================== Дані та офлайн-черга =====================
 
-const state = { synced: false, transactions: [], balances: {}, budgets: {}, canBulk: false, tab: 'overview', subView: { type: null, name: null, sub: null } };
+const state = { synced: false, transactions: [], balances: {}, budgets: {}, canBulk: false, tab: 'overview', subView: { type: null, name: null, sub: null }, investTab: 'inv-capital' };
 
 function updateSyncButton(label) {
     const waiting = readList(STORE.queue).length;
     $('btn-sync').textContent = label || (waiting ? `Синхронізувати (${waiting})` : 'Синхронізувати');
+    $('invest-sync-label').textContent = label || 'Оновити';
 }
 
 async function syncData() {
@@ -399,36 +404,52 @@ window.addEventListener('online', () => flushQueue().finally(syncData));
 
 // ===================== Навігація =====================
 
-const SUB_VIEWS = ['sub-transactions', 'quests', 'asset'];
-const TAB_TITLES = { overview: 'Огляд', inbox: 'Inbox', accounts: 'Рахунки', capital: 'Капітал', analytics: 'Статистика', settings: 'Безпека' };
-const VIEWS = Object.keys(TAB_TITLES).concat(SUB_VIEWS);
+// Два «додатки» з власним нижнім меню: трекер витрат та інвестиції. Решта екранів відкривається поверх.
+const EXPENSE_TABS = { overview: 'Огляд', analytics: 'Статистика', achievements: 'Досягнення' };
+const INVEST_TABS = { 'inv-capital': 'Капітал', 'inv-stocks': 'Акції', 'inv-crypto': 'Крипта', 'inv-cushion': 'Подушка' };
+const SUB_VIEWS = ['sub-transactions', 'inbox', 'settings', 'asset', 'invstats'];
+const VIEWS = [...Object.keys(EXPENSE_TABS), ...Object.keys(INVEST_TABS), ...SUB_VIEWS];
 
 function switchTab(tab) {
     state.tab = tab;
+    const isSub = SUB_VIEWS.includes(tab);
+    const isExpense = tab in EXPENSE_TABS;
+    const isInvest = tab in INVEST_TABS;
+    if (isInvest) state.investTab = tab;
     VIEWS.forEach(view => show($(`view-${view}`), view === tab));
-    Object.keys(TAB_TITLES).forEach(view => {
+    [...Object.keys(EXPENSE_TABS), ...Object.keys(INVEST_TABS)].forEach(view => {
         $(`nav-${view}`).classList.toggle('text-sumblue', view === tab);
         $(`nav-${view}`).classList.toggle('text-sumtext', view !== tab);
     });
-    const isSub = SUB_VIEWS.includes(tab);
-    if (tab !== 'sub-transactions' && isSub) {
+    if (isSub && tab !== 'sub-transactions') {
         show($('btn-edit-balance'), false);
         show($('sub-header-placeholder'), true);
     }
-    show($('main-header'), !isSub);
+    show($('main-header'), isExpense);
+    show($('invest-header'), isInvest);
     show($('sub-header'), isSub);
-    show($('main-nav'), !isSub);
-    show($('btn-add-modal'), !isSub && tab !== 'capital');
-    if (!isSub) {
-        $('main-nav').classList.add('flex');
-        $('header-title').textContent = TAB_TITLES[tab];
-    }
+    show($('main-nav'), isExpense);
+    show($('invest-nav'), isInvest);
+    show($('btn-add-modal'), tab === 'overview' || tab === 'analytics');
+    show($('btn-add-invest'), false);
+    if (isExpense) $('header-title').textContent = EXPENSE_TABS[tab];
+    if (isInvest) $('invest-title').textContent = INVEST_TABS[tab];
     if (tab === 'analytics') updateAnalytics();
-    if (tab === 'capital') { renderCapital(); refreshCapital(); }
+    if (tab === 'achievements') { renderAchievements(); refreshCapital(); }
+    if (isInvest || tab === 'asset' || tab === 'invstats') renderInvest();
+    if (isInvest) refreshCapital();
 }
 
+function openScreen(tab, title, back) {
+    state.subView = { type: tab, name: null, sub: null, back };
+    switchTab(tab);
+    $('sub-header-title').textContent = title;
+}
+const openInbox = () => openScreen('inbox', 'Inbox', 'overview');
+const openSettings = () => openScreen('settings', 'Налаштування', state.tab);
+
 function closeSubView() {
-    switchTab(state.subView.back || (state.subView.type === 'account' ? 'accounts' : 'analytics'));
+    switchTab(state.subView.back || 'overview');
 }
 
 // ===================== Списки операцій =====================
@@ -436,8 +457,6 @@ function closeSubView() {
 function renderBalances(total) {
     $('balance-display').textContent = fmt(total);
     Object.entries(ACCOUNTS).forEach(([name, account]) => { $(account.balanceId).textContent = fmt(state.balances[name]); });
-    $('total-wallets').textContent = fmt(SPENDING_ACCOUNTS.reduce((sum, name) => sum + (state.balances[name] || 0), 0));
-    $('total-savings').textContent = fmt(state.balances['Скарбничка']);
 }
 
 function dayHeaderHtml(date, sum) {
@@ -509,6 +528,8 @@ function renderTransactions() {
     renderOverview();
     renderList(inbox, 'inbox-container', { isInbox: true, emptyText: 'Inbox порожній 🎉' });
     show($('inbox-badge'), inbox.length > 0);
+    show($('inbox-row'), inbox.length > 0);
+    $('inbox-row-text').textContent = `📥 Inbox: ${inbox.length} без категорії`;
 }
 
 // ===================== Пошук =====================
@@ -572,13 +593,14 @@ function showSubView(title, label, amount, list) {
     $('sub-header-title').textContent = title;
     $('sub-view-lbl').textContent = label;
     $('sub-view-balance').textContent = fmt(amount);
+    show($('sub-actions'), state.subView.type === 'account' && state.subView.name === 'PKO');
     show($('sub-summary'), state.subView.type === 'category');
     show($('sub-breakdown'), state.subView.type === 'category');
     renderList(list, 'sub-transactions-container');
 }
 
 function openAccountDetails(name) {
-    state.subView = { type: 'account', name, sub: null };
+    state.subView = { type: 'account', name, sub: null, back: 'overview' };
     show($('btn-edit-balance'), true);
     show($('sub-header-placeholder'), false);
     showSubView(name, 'Поточний баланс', state.balances[name] || 0,
@@ -598,7 +620,7 @@ function openCategoryDetails(parent, sub = null) {
     const inParent = expensesInPeriod().filter(tx => splitCategory(tx.category)[0] === parent);
     const groups = sumBy(inParent, subName);
     if (!groups.some(([name]) => name === sub)) sub = null;
-    state.subView = { type: 'category', name: parent, sub };
+    state.subView = { type: 'category', name: parent, sub, back: 'analytics' };
     show($('btn-edit-balance'), false);
     show($('sub-header-placeholder'), true);
     const total = sumAmounts(inParent);
@@ -824,103 +846,16 @@ function deleteTx() {
 
 // ===================== Статистика =====================
 
-const analytics = { chart: null, period: 'month', offset: 0, excluded: new Set(), total: 0 };
+const analytics = { chart: null, range: newPeriod('month'), excluded: new Set(), total: 0 };
 
 const categoryColor = parent => (EXPENSE_TREE[parent] || EXPENSE_TREE['Інше']).color;
 
-function toggleDateInputs(id) {
-    ['custom-date-inputs', 'single-date-inputs'].forEach(other => {
-        const el = $(other);
-        const open = other === id && el.classList.contains('hidden');
-        el.classList.toggle('hidden', !open);
-        el.classList.toggle('flex', open);
-    });
-}
-const toggleCustomDates = () => toggleDateInputs('custom-date-inputs');
-const toggleSingleDate = () => toggleDateInputs('single-date-inputs');
-
-function setPeriodType(type) {
-    analytics.period = type;
-    analytics.offset = 0;
-    show($('period-modal'), false);
-    toggleDateInputs(null);
-    updateAnalytics();
-}
-
-const isFixedPeriod = () => analytics.period === 'all' || analytics.period === 'custom';
-
-// Уперед можна гортати лише доти, доки не дійдеш до поточного періоду.
-function canGoForward() {
-    if (isFixedPeriod()) return false;
-    if (analytics.period === 'single_day') return toDateInput(getPeriodRange().start) < toDateInput(new Date());
-    return analytics.offset < 0;
-}
-
-function openPeriodModal() {
-    ['date-start', 'date-end', 'date-single'].forEach(id => { $(id).max = toDateInput(new Date()); });
-    show($('period-modal'), true);
-}
-
-function changePeriodOffset(direction) {
-    if (isFixedPeriod() || (direction > 0 && !canGoForward())) return;
-    analytics.offset += direction;
-    updateAnalytics();
-}
-
-function getPeriodRange() {
-    const now = new Date();
-    const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
-    const offset = analytics.offset;
-    const dayStart = value => new Date(value + 'T00:00:00');
-    const dayEnd = date => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
-    const longDate = date => `${date.getDate()} ${UK_MONTHS[date.getMonth()]}`;
-    const shortDate = date => `${date.getDate()}.${date.getMonth() + 1}.${String(date.getFullYear()).slice(-2)}`;
-
-    switch (analytics.period) {
-        case 'all':
-            return { start: new Date(2000, 0, 1), end: new Date(2100, 0, 1), label: 'Весь час' };
-        case 'year':
-            return { start: new Date(y + offset, 0, 1), end: dayEnd(new Date(y + offset, 11, 31)), label: `${y + offset} рік` };
-        case 'week': {
-            const start = new Date(y, m, d - ((now.getDay() + 6) % 7) + offset * 7);
-            const end = dayEnd(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6));
-            const label = start.getMonth() === end.getMonth() ? `${start.getDate()} - ${longDate(end)}` : `${longDate(start)} - ${longDate(end)}`;
-            return { start, end, label };
-        }
-        case 'today': {
-            const start = new Date(y, m, d + offset);
-            return { start, end: dayEnd(start), label: offset === 0 ? 'Сьогодні' : offset === -1 ? 'Вчора' : longDate(start) };
-        }
-        case 'single_day': {
-            const value = $('date-single').value;
-            const start = value ? dayStart(value) : new Date(y, m, d);
-            start.setDate(start.getDate() + offset);
-            if (start > now) start.setTime(new Date(y, m, d).getTime());
-            return { start, end: dayEnd(start), label: `${longDate(start)} ${start.getFullYear()}` };
-        }
-        case 'custom': {
-            const today = toDateInput(now);
-            const clamp = value => value > today ? today : value;
-            let [from, to] = [clamp($('date-start').value || '2000-01-01'), clamp($('date-end').value || today)];
-            if (from > to) [from, to] = [to, from];
-            const start = dayStart(from);
-            const end = dayEnd(dayStart(to));
-            return { start, end, label: `${shortDate(start)} - ${shortDate(end)}` };
-        }
-        default: {
-            const start = new Date(y, m + offset, 1);
-            return { start, end: dayEnd(new Date(y, m + offset + 1, 0)), label: `${UK_MONTHS_NOM[start.getMonth()]} ${start.getFullYear()}` };
-        }
-    }
-}
-
 // Попередній такий самий період. Незакінчений порівнюємо з тією ж кількістю днів.
 function comparisonRange() {
-    if (isFixedPeriod()) return null;
-    const current = getPeriodRange();
-    analytics.offset -= 1;
-    const previous = getPeriodRange();
-    analytics.offset += 1;
+    const period = analytics.range;
+    if (isFixedPeriod(period)) return null;
+    const current = periodRange(period);
+    const previous = periodRange({ ...period, offset: period.offset - 1 });
     const now = new Date();
     if (current.end > now) {
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -953,7 +888,7 @@ function comparisonHtml(total, previousTotal, range) {
 }
 
 // Бюджети місячні, тому показуються лише в місячному вигляді.
-const budgetFor = parent => analytics.period === 'month' ? state.budgets[parent] || 0 : 0;
+const budgetFor = parent => analytics.range.type === 'month' ? state.budgets[parent] || 0 : 0;
 const budgetLeftText = (sum, budget) => sum > budget
     ? `<span class="text-[#ef4444]">перевищено на ${fmt(sum - budget)}</span>`
     : `лишилось ${fmt(budget - sum)}`;
@@ -969,7 +904,7 @@ function categorySummaryHtml(parent, total) {
     const range = comparisonRange();
     const previous = range ? sumAmounts(expensesInPeriod(range).filter(tx => splitCategory(tx.category)[0] === parent)) : 0;
     const compare = range ? `<p class="text-xs font-semibold text-center">${comparisonHtml(total, previous, range)}</p>` : '';
-    if (analytics.period !== 'month') return compare;
+    if (analytics.range.type !== 'month') return compare;
     const budget = budgetFor(parent);
     const button = `<button data-budget class="w-full py-3 text-sm font-semibold text-sumblue bg-sumblue/10 rounded-xl">${budget ? 'Змінити бюджет' : 'Встановити бюджет на місяць'}</button>`;
     return `${compare}<div class="bg-[#151923] p-3 rounded-2xl space-y-3">${budget ? `<div>${budgetBarHtml(parent, total, budget)}</div>` : ''}${button}</div>`;
@@ -990,7 +925,7 @@ function saveBudget(button, remove) {
     runAction(button, () => api({ action: 'setBudget', category: state.subView.name, limit }), () => show($('budget-modal'), false));
 }
 
-function expensesInPeriod(range = getPeriodRange()) {
+function expensesInPeriod(range = periodRange(analytics.range)) {
     const { start, end } = range;
     return state.transactions.filter(tx => {
         const date = parseTxDate(tx.date);
@@ -1057,11 +992,7 @@ function categoryHtml(category, sum, previous) {
 }
 
 function updateAnalytics() {
-    const range = getPeriodRange();
-    $('period-label').textContent = range.label;
-    $('btn-period-prev').disabled = isFixedPeriod();
-    $('btn-period-next').disabled = !canGoForward();
-    ['btn-period-prev', 'btn-period-next'].forEach(id => { $(id).style.opacity = $(id).disabled ? '0.3' : '1'; });
+    $('stats-bar').innerHTML = periodBarHtml('stats');
 
     const parentOf = tx => splitCategory(tx.category)[0];
     const sorted = sumBy(expensesInPeriod(), parentOf);
@@ -1118,9 +1049,20 @@ $('btn-submit-tx').onclick = submitTx;
 $('btn-delete-tx').onclick = deleteTx;
 $('btn-setup').onclick = saveSetup;
 $('form-acc2').onchange = () => fillSubcategories();
+$('btn-invest-sync').onclick = $('btn-sync').onclick;
+$('btn-gear').onclick = openSettings;
+$('inbox-row').onclick = openInbox;
+$('btn-to-expenses').onclick = () => switchTab('overview');
+$('btn-pko').onclick = openPkoModal;
+$('btn-pko-account').onclick = openPkoModal;
+$('pko-file').onchange = event => loadPkoFile(event.target.files[0]);
+$('pko-result').onchange = onPkoChange;
+$('pko-footer').onchange = onPkoChange;
+$('btn-pko-import').onclick = submitPkoImport;
 $('btn-save-budget').onclick = () => saveBudget($('btn-save-budget'), false);
 $('btn-remove-budget').onclick = () => saveBudget($('btn-remove-budget'), true);
-initCapital();
+registerPeriodBar('stats', analytics.range, updateAnalytics);
+initInvest();
 
 buildNumpad();
 showAuthScreen();

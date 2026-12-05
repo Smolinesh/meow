@@ -114,7 +114,7 @@ function doPost(e) {
     if (!secretMatches_(payload.token, 'APP_TOKEN')) return fail_('unauthorized');
     if (payload.action === 'list') return ok_(readAll_());
     // Курс тягнемо до блокування, щоб не затримувати вебхук Monobank.
-    if (payload.action === 'capital') fxRates_();
+    if (payload.action === 'capital') { fxRates_(); warmQuotes_(); }
     return withLock_(function () { return handleAction_(payload); });
   } catch (error) {
     // Помилки не записуються в таблицю, щоб сторонні запити не засмічували базу.
@@ -136,6 +136,8 @@ function handleAction_(p) {
     case 'deleteAsset': return deleteAsset_(p);
     case 'addAssetOp': return addAssetOp_(p);
     case 'deleteAssetOp': return deleteAssetOp_(p);
+    case 'setCushion': return setCushion_(p);
+    case 'linkCushion': return linkCushion_(p);
     case 'saveCapitalSettings': return saveCapitalSettings_(p);
     case 'saveAwards': return saveAwards_(p);
     case 'removeAward': return removeAward_(p);

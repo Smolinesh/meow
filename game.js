@@ -63,9 +63,12 @@ const monthName = key => `${GAME_MONTHS[Number(key.slice(5)) - 1]} ${key.slice(0
 
 const isFun = category => FUN_CATEGORIES.includes(category) || FUN_PARENTS.includes(String(category).split(': ')[0]);
 
+// Внесок — нові гроші на біржу чи брокеру, або банківська витрата, прив'язана до подушки.
+const isContribution = op => op.kind === 'deposit' || op.kind === 'move';
+
 // Скільки місяців поспіль були внески. Поточний місяць без внеску ще не обриває серію.
 function investStreaks(ops, now) {
-    const months = [...new Set(ops.filter(o => o.kind === 'buy').map(o => o.date.slice(0, 7)))].sort();
+    const months = [...new Set(ops.filter(isContribution).map(o => o.date.slice(0, 7)))].sort();
     const index = key => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
     let best = 0;
     let run = 0;
@@ -130,7 +133,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
         months.push({
             key, spent: total, income, kept, pending, count: inMonth.length,
             calm: calmDays.filter(day => day.startsWith(key)).length,
-            invested: ops.some(o => o.kind === 'buy' && o.date.startsWith(key)),
+            invested: ops.some(o => isContribution(o) && o.date.startsWith(key)),
             // Місяць підбиваємо, коли він минув, дані дійшли до його кінця і все розібрано.
             closed: key < monthKey(now) && horizon >= lastDay && !pending && inMonth.length > 0
         });
@@ -140,7 +143,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     let liveXp = 0;
     months.forEach(m => {
         const name = monthName(m.key);
-        if (m.invested) events.push({ id: `inv-${m.key}`, title: `Внесок у капітал · ${name}`, xp: 150 });
+        if (m.invested) events.push({ id: `inv-${m.key}`, title: `Внесок в інвестиції · ${name}`, xp: 150 });
         if (!m.closed) {
             if (!stored.has(`calm-${m.key}`)) liveXp += m.calm * 10;
             return;
@@ -159,20 +162,20 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     const average = averageExpense(expenses, now);
     const totals = capital?.totals;
     const known = Boolean(totals) && !totals.missing.length;
-    const cushionMonths = known && average ? (totals.ledgerPLN + totals.cushionPLN) / average : 0;
+    const cushionMonths = known && average ? totals.cushionPLN / average : 0;
     const net = known ? totals.netUSD || 0 : 0;
 
     const badge = (id, icon, title, done, hint) => ({ id: `b-${id}`, icon, title, hint, done: done || stored.has(`b-${id}`) });
     const badges = [
-        badge('first-invest', '🌱', 'Перший внесок', streak.best >= 1, 'Додай першу купівлю чи поповнення в капіталі'),
+        badge('first-invest', '🌱', 'Перший внесок', streak.best >= 1, 'Запиши перше поповнення в інвестиціях'),
         badge('invest-3', '🔥', '3 місяці внесків поспіль', streak.best >= 3, 'Будь-яка сума щомісяця'),
         badge('invest-6', '⚡', 'Пів року внесків', streak.best >= 6, '6 місяців поспіль'),
         badge('invest-12', '👑', 'Рік внесків', streak.best >= 12, '12 місяців поспіль'),
-        badge('cushion-1', '🛟', 'Подушка на місяць', cushionMonths >= 1, 'Ліквідні гроші покривають місяць витрат'),
+        badge('cushion-1', '🛟', 'Подушка на місяць', cushionMonths >= 1, 'Подушка покриває місяць витрат'),
         badge('cushion-3', '🛡️', 'Подушка на 3 місяці', cushionMonths >= 3, '3 середні місяці витрат'),
         badge('cushion-6', '🏰', 'Подушка на пів року', cushionMonths >= 6, '6 середніх місяців витрат'),
         ...[[1000, '🥉'], [5000, '🥈'], [10000, '🥇'], [25000, '💎'], [50000, '🐲'], [100000, '🚀'], [200000, '🏆']]
-            .map(([usd, icon]) => badge(`net-${usd}`, icon, `Капітал $${usd.toLocaleString('en-US')}`, net >= usd, 'Чистий капітал у доларах')),
+            .map(([usd, icon]) => badge(`net-${usd}`, icon, `Капітал $${usd.toLocaleString('en-US')}`, net >= usd, 'Крипта й акції разом, у доларах')),
         badge('calm-7', '🧘', 'Тиждень спокою', bestRun >= 7, '7 днів поспіль без ресторанів, таксі, розваг і речей'),
         badge('calm-30', '🗿', 'Місяць спокою', bestRun >= 30, '30 спокійних днів поспіль'),
         badge('plus', '➕', 'Перший місяць у плюсі', events.some(e => e.id.startsWith('plus-')), 'Доходи більші за витрати'),
@@ -187,7 +190,7 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     const balance = current.income - current.spent;
     const quests = [
         { icon: '🧘', title: `${CALM_TARGET} спокійних днів`, value: Math.min(current.calm, CALM_TARGET), target: CALM_TARGET, text: `${current.calm} з ${CALM_TARGET}` },
-        { icon: '🌱', title: 'Внесок у капітал', value: current.invested ? 1 : 0, target: 1, text: current.invested ? 'є' : 'будь-яка сума' },
+        { icon: '🌱', title: 'Внесок в інвестиції', value: current.invested ? 1 : 0, target: 1, text: current.invested ? 'є' : 'будь-яка сума' },
         budgetNames.length
             ? { icon: '🎯', title: 'Втриматися в бюджетах', value: current.kept, target: budgetNames.length, text: `зараз ${current.kept} з ${budgetNames.length}`, monthly: true }
             : { icon: '🎯', title: 'Встановити бюджет', value: 0, target: 1, text: 'Стат → категорія' },

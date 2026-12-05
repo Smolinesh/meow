@@ -300,9 +300,9 @@
     <div id="toast" class="hidden fixed left-4 right-4 bottom-28 z-40 bg-[#332b1a] border border-[#f5a623] text-white text-sm font-semibold text-center rounded-2xl px-4 py-3 pointer-events-none"></div>
 
     <!-- BALANCE CORRECTION MODAL -->
-    <div id="balance-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex-col justify-end transition-opacity">
-        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb border-t border-[#2a2f3a]">
-            <div class="flex justify-between items-center mb-6 safe-pt mt-2">
+    <div id="balance-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex flex-col justify-end">
+        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb max-h-[92vh] overflow-y-auto border-t border-[#2a2f3a]">
+            <div class="flex justify-between items-center mb-6">
                 <h2 class="text-xl font-bold text-white">Корекція балансу</h2>
                 <button onclick="document.getElementById('balance-modal').classList.add('hidden')" class="p-2 text-sumtext bg-[#1c212b] rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
@@ -314,9 +314,9 @@
         </div>
     </div>
 
-    <div id="budget-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex-col justify-end transition-opacity">
-        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb border-t border-[#2a2f3a]">
-            <div class="flex justify-between items-center mb-6 safe-pt mt-2">
+    <div id="budget-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex flex-col justify-end">
+        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb max-h-[92vh] overflow-y-auto border-t border-[#2a2f3a]">
+            <div class="flex justify-between items-center mb-6">
                 <h2 id="budget-title" class="text-xl font-bold text-white">Бюджет</h2>
                 <button onclick="document.getElementById('budget-modal').classList.add('hidden')" class="p-2 text-sumtext bg-[#1c212b] rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
@@ -329,9 +329,9 @@
     </div>
 
     <!-- TX MODAL -->
-    <div id="tx-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex-col justify-end transition-opacity">
-        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb max-h-[90vh] overflow-y-auto border-t border-[#2a2f3a]">
-            <div class="flex justify-between items-center mb-6 safe-pt mt-2">
+    <div id="tx-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex flex-col justify-end">
+        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb max-h-[92vh] overflow-y-auto border-t border-[#2a2f3a]">
+            <div class="flex justify-between items-center mb-6">
                 <h2 id="modal-title" class="text-xl font-bold text-white">Нова операція</h2>
                 <div class="flex gap-2">
                     <button id="btn-delete-tx" class="hidden p-2 text-red-500 bg-red-500/10 rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
@@ -364,9 +364,9 @@
     </div>
 
     <!-- Period Modal -->
-    <div id="period-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex-col justify-end transition-opacity">
-        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pt safe-pb border-t border-[#2a2f3a]">
-            <h2 class="text-xl font-bold mb-6 text-center mt-4 text-white">Проміжок часу</h2>
+    <div id="period-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex flex-col justify-end">
+        <div class="bg-[#151923] rounded-t-[32px] p-6 safe-pb max-h-[92vh] overflow-y-auto border-t border-[#2a2f3a]">
+            <h2 class="text-xl font-bold mb-6 text-center text-white">Проміжок часу</h2>
             
             <button onclick="toggleCustomDates()" class="w-full bg-[#1c212b] border border-[#2a2f3a] p-4 rounded-2xl flex items-center justify-center gap-2 mb-3 active:bg-[#232936]">
                 <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>

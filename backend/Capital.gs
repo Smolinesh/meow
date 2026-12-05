@@ -13,7 +13,7 @@ const ASSET_OPS = { name: 'AssetOps', header: ['ID', 'Date', 'AssetID', 'Kind', 
 const SNAPSHOTS = { name: 'Snapshots', header: ['Month', 'Updated', 'NetPLN', 'NetUSD', 'LedgerPLN', 'CushionPLN', 'PortfolioPLN', 'USDPLN'] };
 const AWARDS = { name: 'Achievements', header: ['ID', 'Unlocked', 'Title', 'XP'] };
 const SETTINGS = { name: 'CapitalSettings', header: ['Key', 'Value'] };
-const PRICES = { name: 'Prices', header: ['Symbol', 'Price', 'LastGood', 'LastGoodDate'] };
+const PRICES = { name: 'Prices', header: ['Symbol', 'Price', 'LastGood', 'LastGoodDate', 'Currency'] };
 
 // unit: «кількість» це самі гроші, ціна завжди 1.
 const ASSET_CLASSES = {
@@ -136,8 +136,10 @@ function valuate_(asset, ops, prices, fx) {
   const average = p.qty > 0 ? p.cost / p.qty : 0;
   let price = 1;
   let source = 'unit';
+  let mismatch = '';
   if (!kind.unit) {
-    const quote = prices[asset.symbol] || {};
+    const quote = convertQuote_(prices[asset.symbol] || {}, asset.currency);
+    if (quote.mismatch) mismatch = quote.mismatch;
     const manual = asset.manualPrice > 0 ? { price: asset.manualPrice, date: asset.priceDate, source: 'manual' } : null;
     const last = quote.last > 0 ? { price: quote.last, date: quote.lastDate, source: 'last' } : null;
     let found = null;
@@ -152,7 +154,7 @@ function valuate_(asset, ops, prices, fx) {
   const pnl = kind.unit ? 0 : value - p.cost;
   return {
     id: asset.id, name: asset.name, cls: asset.cls, group: kind.group, unit: kind.unit, currency: asset.currency,
-    symbol: asset.symbol, manualPrice: asset.manualPrice, priceDate: asset.priceDate, note: asset.note, archived: asset.archived,
+    symbol: asset.symbol, quoteMismatch: mismatch, manualPrice: asset.manualPrice, priceDate: asset.priceDate, note: asset.note, archived: asset.archived,
     qty: Math.round(p.qty * 1e8) / 1e8, cost: money_(p.cost), average: average, price: price, priceSource: source,
     value: money_(value), valuePLN: !p.qty ? 0 : rate ? money_(value * rate) : null,
     pnl: money_(pnl), pnlPct: p.cost > 0 && !kind.unit ? pnl / p.cost : null,
@@ -161,6 +163,17 @@ function valuate_(asset, ops, prices, fx) {
 }
 
 // ---------- Курси та ціни ----------
+
+// Біржова ціна має бути у валюті активу. Лондонські пенси переводимо у фунти,
+// а іншу валюту не беремо зовсім: краще ручна ціна, ніж неправильна сума.
+function convertQuote_(quote, currency) {
+  const own = quote.currency || '';
+  if (!own || own === currency) return quote;
+  if (currency === 'GBP' && (own === 'GBp' || own === 'GBX')) {
+    return { live: quote.live / 100, last: quote.last / 100, lastDate: quote.lastDate };
+  }
+  return { mismatch: own };
+}
 
 function fxRates_() {
   const cache = CacheService.getScriptCache();
@@ -201,7 +214,9 @@ function readPrices_() {
       lastDate = today;
       sheet.getRange(index + 1, 3, 1, 2).setValues([[live, new Date()]]);
     }
-    result[String(row[0])] = { live: live, last: last, lastDate: lastDate };
+    // #N/A та «Loading...» — це не валюта.
+    const currency = /^[A-Za-z]{3}$/.test(row[4] || '') ? String(row[4]) : '';
+    result[String(row[0])] = { live: live, last: last, lastDate: lastDate, currency: currency };
   });
   return result;
 }
@@ -209,8 +224,9 @@ function readPrices_() {
 function ensurePrice_(symbol) {
   const sheet = sheetWithHeader_(PRICES.name, PRICES.header);
   if (sheet.getDataRange().getValues().some(function (row) { return row[0] === symbol; })) return;
-  sheet.appendRow([symbol, '', '', '']);
+  sheet.appendRow([symbol, '', '', '', '']);
   sheet.getRange(sheet.getLastRow(), 2).setFormula('=GOOGLEFINANCE("' + symbol + '")');
+  sheet.getRange(sheet.getLastRow(), 5).setFormula('=GOOGLEFINANCE("' + symbol + '","currency")');
 }
 
 // ---------- Зрізи ----------
@@ -404,7 +420,7 @@ function capitalSettings_() {
 
 function writeSetting_(key, value) {
   const found = findRow_(SETTINGS, key);
-  const text = JSON.stringify(value);
+  const text = textCell_(JSON.stringify(value));
   if (found) found.sheet.getRange(found.rowNumber, 2, 1, 1).setValues([[text]]);
   else sheetWithHeader_(SETTINGS.name, SETTINGS.header).appendRow([key, text]);
 }

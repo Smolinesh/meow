@@ -160,6 +160,7 @@ function showAuthScreen(message = '') {
 function forgetDevice(message) {
     [STORE.token, STORE.pin, STORE.fails, STORE.passkey].forEach(key => localStorage.removeItem(key));
     resetCapital();
+    state.synced = false;
     showAuthScreen(message);
 }
 
@@ -286,7 +287,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ===================== Дані та офлайн-черга =====================
 
-const state = { synced: false, transactions: [], balances: {}, budgets: {}, tab: 'overview', subView: { type: null, name: null, sub: null } };
+const state = { synced: false, transactions: [], balances: {}, budgets: {}, canBulk: false, tab: 'overview', subView: { type: null, name: null, sub: null } };
 
 function updateSyncButton(label) {
     const waiting = readList(STORE.queue).length;
@@ -302,6 +303,8 @@ async function syncData() {
         state.transactions = data.transactions;
         state.balances = data.balances;
         state.budgets = data.budgets || {};
+        // Старий бекенд не вміє ставити категорію кільком операціям одразу.
+        state.canBulk = Boolean(data.canBulk);
         renderBalances(data.balance);
         state.synced = true;
         renderTransactions();
@@ -775,6 +778,17 @@ function submitSplit() {
     runAction($('btn-submit-tx'), () => api({ action: 'split', id: form.editing.id, splits }), closeTxModal);
 }
 
+// Та сама назва торговця, що й на сервері (без суми банку в дужках).
+const merchantName = description => String(description ?? '').toLowerCase().split(' (')[0].trim();
+
+// Інші нерозібрані операції того самого торговця.
+function inboxTwins(tx, type) {
+    const key = merchantName(tx.description);
+    if (!key) return [];
+    return state.transactions.filter(other => other.id !== tx.id && other.type === type &&
+        INBOX_CATS.includes(other.category) && merchantName(other.description) === key);
+}
+
 function submitTx() {
     if (form.splitting && form.type === 'Expense') return submitSplit();
     const amount = round2(parseFloat($('form-amount').value));
@@ -794,7 +808,13 @@ function submitTx() {
     }
     if (!onlineOnly()) return;
     if ($('form-date').value !== toDateInput(parseTxDate(editing.date))) payload.date = toWallClock(formDate());
-    runAction($('btn-submit-tx'), () => api({ ...payload, action: 'edit', id: editing.id }), closeTxModal);
+    const sorted = state.canBulk && needsReview(editing) && form.type !== 'Transfer' && !INBOX_CATS.includes(payload.category);
+    let twins = sorted ? inboxTwins(editing, form.type) : [];
+    if (twins.length && !confirm(`В Inbox є ще операції від «${String(editing.description).split(' (')[0]}»: ${twins.length}. Поставити їм теж «${payload.category}»?`)) twins = [];
+    runAction($('btn-submit-tx'), async () => {
+        await api({ ...payload, action: 'edit', id: editing.id });
+        if (twins.length) await api({ action: 'categorizeMany', type: form.type, category: payload.category, ids: twins.slice(0, 200).map(t => t.id) });
+    }, closeTxModal);
 }
 
 function deleteTx() {

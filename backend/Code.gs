@@ -139,6 +139,7 @@ function handleAction_(p) {
     case 'saveCapitalSettings': return saveCapitalSettings_(p);
     case 'saveAwards': return saveAwards_(p);
     case 'removeAward': return removeAward_(p);
+    case 'categorizeMany': return categorizeMany_(p);
   }
   if (p.source === 'pwa') return addFromApp_(p);
   throw new Error('invalid_request');
@@ -179,14 +180,14 @@ function readAll_() {
       date: isDate ? Utilities.formatDate(row[1], Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss") : String(row[1]),
       type: type, amount: amount, accountFrom: from, accountTo: to,
       category: normalizeCategory_(row[6]), description: String(row[7]),
-      time: (isDate ? row[1] : new Date(row[1])).getTime() || 0
+      time: sheetDate_(row[1]).getTime() || 0
     };
   });
 
   transactions.sort(function (a, b) { return b.time - a.time; });
   transactions.forEach(function (tx) { delete tx.time; });
 
-  return { balance: total.toFixed(2), balances: balances, transactions: transactions, budgets: readBudgets_() };
+  return { balance: total.toFixed(2), balances: balances, transactions: transactions, budgets: readBudgets_(), canBulk: true };
 }
 
 // ---------- Операції ----------
@@ -436,7 +437,30 @@ function splitTx_(p) {
   return ok_();
 }
 
+// Одна категорія для кількох операцій одразу (однакові торговці в Inbox).
+function categorizeMany_(p) {
+  const category = requireCategory_(p.category);
+  const type = requireType_(p.type);
+  if (type === 'Transfer' || !Array.isArray(p.ids) || !p.ids.length || p.ids.length > 200) throw new Error('invalid_ids');
+  const wanted = {};
+  p.ids.forEach(function (id) { wanted[String(id)] = true; });
+  const sheet = txSheet_();
+  let changed = 0;
+  sheet.getDataRange().getValues().forEach(function (row, index) {
+    if (!index || !wanted[String(row[0])] || row[2] !== type) return;
+    if (row[4] === INVEST_ACCOUNT || row[5] === INVEST_ACCOUNT) return;
+    sheet.getRange(index + 1, 7, 1, 1).setValues([[safeCell_(category)]]);
+    // Категорію підтвердив ти, тож рядок може вчити наступні. Суму від банку це не змінює.
+    if (row[8] === AUTO_MARK) sheet.getRange(index + 1, 9, 1, 1).setValues([['']]);
+    changed++;
+  });
+  return ok_({ changed: changed });
+}
+
 // ---------- Допоміжні функції ----------
+
+// Апостроф змушує таблицю лишити значення текстом, а не перетворити його на дату чи число.
+function textCell_(value) { return value === '' ? '' : '\'' + value; }
 
 // Додає кілька рядків одним записом.
 function appendRows_(sheet, rows) {

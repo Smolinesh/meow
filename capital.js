@@ -377,6 +377,7 @@ function renderAsset() {
         asset.currency !== 'PLN' && asset.valuePLN !== null ? line('У злотих', money(asset.valuePLN)) : '',
         asset.unit ? '' : line('Кількість', num(asset.qty, 8)),
         asset.unit ? '' : line('Ціна', `${money(asset.price, asset.currency)}<br><span class="text-[11px] text-sumtext">${PRICE_SOURCE[asset.priceSource]}</span>`),
+        asset.quoteMismatch ? `<p class="text-xs text-[#f5a623]">Біржа дає ціну в ${esc(asset.quoteMismatch)}, а актив у ${asset.currency}, тому її не беру. Перевір тікер або валюту.</p>` : '',
         asset.unit ? '' : line('Середня купівля', money(asset.average, asset.currency)),
         asset.unit ? '' : line('Зміна', `${signed(asset.pnl, asset.currency)}${asset.pnlPct === null ? '' : ` (${(asset.pnlPct * 100).toFixed(1)}%)`}`, pnlColor(asset.pnl)),
         asset.realized ? line('Зафіксовано продажами', signed(asset.realized, asset.currency), pnlColor(asset.realized)) : '',

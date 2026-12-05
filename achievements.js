@@ -3,7 +3,10 @@
 // ===================== Екран «Досягнення» =====================
 
 const WEAR_KEY = 'meow-wear';
+const SEEN_KEY = 'meow-seen';
+const PREVIEW = 9;
 let openedAchievement = '';
+let openedGroup = '';
 
 function wearChoice() {
     try {
@@ -64,17 +67,18 @@ function achievementMedal(a) {
     </button>`;
 }
 
+const xpText = xp => !xp ? '' : String(xp).startsWith('до ') ? `до +${String(xp).slice(3)} XP` : `+${xp} XP`;
+
 function questRow(q) {
     const color = q.done ? '#2b8a50' : q.over ? '#c2483e' : q.color;
-    const tag = q.key ? 'button' : 'div';
-    return `<${tag} ${q.key ? `data-quest="${q.key}"` : ''} class="w-full flex items-center gap-3 text-left">
+    return `<button data-quest="${q.key}" class="w-full flex items-center gap-3 text-left active:opacity-70">
         ${iconTile(q.icon, color, 36)}
         <span class="flex-1 min-w-0 space-y-1">
-            <span class="flex justify-between gap-2"><span class="text-sm font-semibold text-sumink truncate">${q.title}${q.count ? ` <span class="text-[11px] font-bold text-sumwarn">×${q.count}</span>` : ''}</span><span class="shrink-0 text-[11px] ${q.done ? 'text-sumgood font-bold' : 'text-sumtext'}">${q.done ? '✓ ' : ''}${q.xp ? `${String(q.xp).startsWith('до ') ? `до +${String(q.xp).slice(3)}` : `+${q.xp}`} XP` : ''}</span></span>
+            <span class="flex justify-between gap-2"><span class="text-sm font-semibold text-sumink truncate">${q.title}${q.count ? ` <span class="text-[11px] font-bold text-sumwarn">×${q.count}</span>` : ''}</span><span class="shrink-0 text-[11px] ${q.done ? 'text-sumgood font-bold' : 'text-sumtext'}">${q.done ? '✓ ' : ''}${xpText(q.xp)}</span></span>
             <span class="block">${bar(q.progress, color)}</span>
             <span class="block text-[11px] ${q.over ? 'text-sumbad' : 'text-sumtext'} truncate">${q.text}</span>
         </span>
-    </${tag}>`;
+    </button>`;
 }
 
 function catCard(game) {
@@ -123,8 +127,10 @@ function renderAchievements() {
         return;
     }
     const groups = game.groups.map(group => [
-        heading(group.title),
-        card(`<div class="grid grid-cols-3 gap-x-2 gap-y-5 items-start">${group.items.map(achievementMedal).join('')}</div>`, '!px-3 !py-5')
+        heading(group.title, groupCount(group)),
+        card(`${medalGrid(closest(group.items).slice(0, PREVIEW))}${group.items.length > PREVIEW
+            ? `<button data-group="${group.key}" class="w-full mt-2 py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-2xl active:opacity-70">Відкрити всі (${group.items.length})</button>`
+            : ''}`, '!px-3 !pt-5 !pb-3')
     ].join('')).join('');
 
     $('quests-body').innerHTML = [
@@ -135,8 +141,101 @@ function renderAchievements() {
         heading('Досягнення', `здобуто ${game.done}`),
         groups
     ].join('');
+    if (openedGroup) fillGroup();
     if (openedAchievement) fillAchievement();
 }
+
+const medalGrid = items => `<div class="grid grid-cols-3 gap-x-2 gap-y-5 items-start">${items.map(achievementMedal).join('')}</div>`;
+const groupCount = group => `здобуто ${group.items.filter(isStarted).length} з ${group.items.length}`;
+
+// На головному екрані спершу те, що найближче до нагороди, далі вже здобуте.
+function closest(items) {
+    const score = a => !a.once && a.progress > 0 && !isComplete(a) ? 2 + a.progress : isStarted(a) ? 1.5 : 0;
+    return [...items].sort((a, b) => score(b) - score(a));
+}
+
+function openGroup(key) {
+    openedGroup = key;
+    fillGroup();
+    show($('group-modal'), true);
+    $('group-scroll').scrollTop = 0;
+}
+
+function closeGroup() {
+    openedGroup = '';
+    show($('group-modal'), false);
+}
+
+function fillGroup() {
+    const group = capUi.game?.groups.find(g => g.key === openedGroup);
+    if (!group) return closeGroup();
+    $('group-title').textContent = group.title;
+    $('group-count').textContent = groupCount(group);
+    $('group-body').innerHTML = card(medalGrid(group.items), '!px-3 !py-5');
+}
+
+// ---------- Історія нагород ----------
+
+function seenAwards() {
+    try {
+        return new Set(JSON.parse(localStorage.getItem(SEEN_KEY)) || []);
+    } catch {
+        return new Set();
+    }
+}
+
+const ownAwards = () => (capUi.data?.awards || []).filter(a => !a.id.startsWith('perk-'));
+
+function updateNewsBadge() {
+    const seen = seenAwards();
+    const fresh = ownAwards().filter(a => !seen.has(a.id)).length;
+    $('news-count').textContent = fresh > 99 ? '99+' : String(fresh);
+    show($('news-count'), fresh > 0);
+    show($('news-dot'), fresh > 0);
+}
+
+// За який квест чи досягнення дано нагороду.
+function awardSource(id) {
+    const game = capUi.game;
+    if (!game) return null;
+    const found = allAchievements(game).find(a => a.steps?.some(s => s.id === id) || a.times?.some(t => t.id === id));
+    if (found) return found;
+    if (id.startsWith('q-hamster-')) return allAchievements(game).find(a => a.key === 'hamster');
+    const week = game.weekly.find(q => id.startsWith(`q-${q.key}-`));
+    if (week) return week;
+    const kind = /^(inv|done|plus|save20|budget)-\d{4}-\d{2}$/.exec(id)?.[1];
+    const quest = { inv: 'm-invest', done: 'm-close', plus: 'm-plus', save20: 'm-save', budget: 'm-budget' }[kind];
+    return game.monthly.find(q => q.key === quest) || null;
+}
+
+function openNews() {
+    if (!capUi.data) return;
+    const seen = seenAwards();
+    const awards = ownAwards().map((a, order) => ({ ...a, order, fresh: !seen.has(a.id) }))
+        .sort((a, b) => b.fresh - a.fresh || String(b.date).localeCompare(String(a.date)) || b.order - a.order);
+    let heading_ = '';
+    $('news-body').innerHTML = awards.map(a => {
+        const source = awardSource(a.id);
+        const title = a.fresh ? 'Нові' : dayText(a.date);
+        const head = title === heading_ ? '' : `<p class="text-xs font-semibold text-sumtext pt-2">${title}</p>`;
+        heading_ = title;
+        return `${head}<button ${source ? `data-award="${source.key}"` : ''} class="w-full flex items-center gap-3 text-left rounded-2xl px-3 py-2.5 ${a.fresh ? 'bg-sumwarnbg border border-sumwarn/40' : 'bg-sumbg'}">
+            ${solidTile(source?.icon || 'star', source?.color || '#6d727c', 40)}
+            <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-sumink leading-snug">${esc(a.title)}</span><span class="block text-[11px] text-sumtext">${dayText(a.date)}</span></span>
+            <span class="shrink-0 text-xs font-bold text-sumwarn">+${a.xp} XP</span>
+        </button>`;
+    }).join('') || '<p class="text-sm text-sumtext text-center py-6">Нагород ще немає.</p>';
+    try {
+        localStorage.setItem(SEEN_KEY, JSON.stringify(ownAwards().map(a => a.id)));
+    } catch (error) {
+        console.error(error);
+    }
+    updateNewsBadge();
+    show($('news-modal'), true);
+    $('news-scroll').scrollTop = 0;
+}
+
+const closeNews = () => show($('news-modal'), false);
 
 // ---------- Картка одного досягнення ----------
 
@@ -153,7 +252,7 @@ function closeAchievement() {
 
 function fillAchievement() {
     const game = capUi.game;
-    const a = game && [...allAchievements(game), ...game.weekly].find(item => item.key === openedAchievement);
+    const a = game && [...allAchievements(game), ...game.weekly, ...game.monthly].find(item => item.key === openedAchievement);
     if (!a) return closeAchievement();
     const item = a.accessory && ACCESSORIES[a.accessory];
     let list = '';
@@ -168,7 +267,7 @@ function fillAchievement() {
             || '<p class="text-xs text-sumtext text-center">Ще жодного разу.</p>';
     }
     const count = a.kind === 'repeat' ? `Виконано: ${a.count}` : a.kind === 'tiers' ? `Сходинки: ${a.done} з ${a.total}` : a.count !== undefined ? `Виконано тижнів: ${a.count}` : '';
-    const reward = a.reward || (a.kind ? '' : `+${a.xp} XP`);
+    const reward = a.reward || (a.kind ? '' : xpText(a.xp));
     $('ach-body').innerHTML = `
         <div class="flex justify-center">${a.kind ? medal(a, 104) : solidTile(a.icon, a.color, 72)}</div>
         <div class="text-center space-y-1">
@@ -186,6 +285,7 @@ function onAchievementsClick(event) {
     const find = selector => event.target.closest(selector);
     let hit;
     if ((hit = find('[data-ach]'))) return openAchievement(hit.dataset.ach);
+    if ((hit = find('[data-group]'))) return openGroup(hit.dataset.group);
     if ((hit = find('[data-quest]'))) return openAchievement(hit.dataset.quest);
     if ((hit = find('[data-acc]'))) {
         const name = hit.dataset.acc;
@@ -204,4 +304,18 @@ function initAchievements() {
     $('quests-body').addEventListener('click', onAchievementsClick);
     $('btn-close-ach').onclick = closeAchievement;
     $('ach-modal').addEventListener('click', event => { if (event.target === $('ach-modal')) closeAchievement(); });
+    $('group-body').addEventListener('click', onAchievementsClick);
+    $('btn-close-group').onclick = closeGroup;
+    $('btn-news').onclick = openNews;
+    $('btn-close-news').onclick = closeNews;
+    $('news-body').addEventListener('click', event => {
+        const hit = event.target.closest('[data-award]');
+        if (hit) openAchievement(hit.dataset.award);
+    });
+    $('news-modal').addEventListener('click', event => { if (event.target === $('news-modal')) closeNews(); });
+    $('toast').addEventListener('click', () => {
+        if (!$('toast').dataset.news) return;
+        show($('toast'), false);
+        openNews();
+    });
 }

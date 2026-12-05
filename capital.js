@@ -58,6 +58,7 @@ function capitalMessage() {
 function renderGame() {
     if (capUi.data) capUi.game = computeGame({ transactions: state.transactions, budgets: state.budgets, capital: capUi.data, parseDate: parseTxDate });
     if (state.tab === 'achievements') renderAchievements();
+    updateNewsBadge();
     if (capUi.data) saveEarnedAwards();
 }
 
@@ -68,11 +69,17 @@ async function saveEarnedAwards() {
     if (!state.synced || !earned.length || capUi.saving || !navigator.onLine) return;
     capUi.saving = true;
     try {
-        await api({ action: 'saveAwards', awards: earned });
         const today = toDateInput(new Date());
-        capUi.data.awards.push(...earned.map(a => ({ ...a, date: today })));
+        // Бекенд приймає не більше 200 нагород за раз.
+        for (let from = 0; from < earned.length; from += 150) {
+            const part = earned.slice(from, from + 150);
+            await api({ action: 'saveAwards', awards: part });
+            capUi.data.awards.push(...part.map(a => ({ ...a, date: today })));
+        }
         const xp = earned.reduce((sum, a) => sum + a.xp, 0);
-        showToast(earned.length === 1 ? `Нагорода: ${earned[0].title} · +${xp} XP` : `Нових нагород: ${earned.length} · +${xp} XP`);
+        showToast(earned.length === 1 ? `${earned[0].title} · +${xp} XP` : `Нових нагород: ${earned.length} · +${xp} XP`, true);
+        updateNewsBadge();
+        if (state.tab === 'achievements') renderAchievements();
     } catch (error) {
         console.error(error);
     } finally {
@@ -81,11 +88,12 @@ async function saveEarnedAwards() {
 }
 
 let toastTimer = 0;
-function showToast(text) {
-    $('toast').textContent = '🎉 ' + text;
+function showToast(text, news = false) {
+    $('toast').textContent = '🎉 ' + text + (news ? ' · натисни' : '');
+    $('toast').dataset.news = news ? '1' : '';
     show($('toast'), true);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => show($('toast'), false), 4000);
+    toastTimer = setTimeout(() => show($('toast'), false), news ? 7000 : 4000);
 }
 
 // Зміна в інвестиціях чи подушці: після успіху перечитуємо і їх, і операції.

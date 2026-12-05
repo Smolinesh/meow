@@ -169,7 +169,7 @@ function showAuthScreen(message = '') {
     updatePinDots();
     show($('app-screen'), false);
     $('app-screen').classList.remove('flex');
-    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal', 'pko-modal', 'asset-modal', 'op-modal', 'value-modal', 'pick-modal', 'capset-modal', 'toast'].forEach(id => show($(id), false));
+    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal', 'pko-modal', 'asset-modal', 'op-modal', 'value-modal', 'pick-modal', 'capset-modal', 'ach-modal', 'group-modal', 'news-modal', 'toast'].forEach(id => show($(id), false));
     show($('auth-screen'), true);
     show($('setup-panel'), !isConfigured());
     show($('pin-panel'), isConfigured());
@@ -459,6 +459,7 @@ function switchTab(tab) {
     if (isExpense) {
         $('header-title').textContent = EXPENSE_TABS[tab];
         show($('btn-search'), tab === 'overview');
+        show($('btn-news'), tab === 'achievements');
     }
     if (isInvest) $('invest-title').textContent = INVEST_TABS[tab];
     if (tab === 'analytics') updateAnalytics();

@@ -20,6 +20,10 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
         body { background-color: #0b0e14; color: #ffffff; }
+        /* Активна вкладка має підсвічену «пігулку» під значком. */
+        #main-nav button svg, #invest-nav button svg { box-sizing: content-box; padding: 3px 16px; border-radius: 999px; transition: background-color .2s; }
+        #main-nav button.text-sumblue svg, #invest-nav button.text-sumblue svg { background-color: rgba(45, 99, 245, .18); }
+        .toast-top { top: max(3.5rem, calc(env(safe-area-inset-top) + 1.5rem)); }
     </style>
 </head>
 <body class="font-sans antialiased select-none touch-manipulation">
@@ -122,10 +126,11 @@
             <div id="inbox-container" class="space-y-1"></div>
         </main>
 
-        <main id="view-analytics" class="hidden flex-1 overflow-y-auto px-4 space-y-6 no-scrollbar z-10 pb-24">
+        <main id="view-analytics" class="hidden flex-1 overflow-y-auto px-4 space-y-4 no-scrollbar z-10 pb-24">
             <div id="stats-bar" class="mt-2"></div>
+            <div id="stats-kind"></div>
             
-            <div class="bg-sumcard rounded-[32px] p-6 mt-4">
+            <div class="bg-sumcard rounded-[32px] p-6">
                 <div class="relative w-60 h-60 mx-auto">
                     <canvas id="analytics-chart"></canvas>
                     <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-1">
@@ -199,7 +204,7 @@
 
         <!-- Nav -->
         <nav id="main-nav" class="safe-pb pt-2 px-2 flex justify-around shrink-0 bg-sumbg border-t border-[#1e2433] z-20 absolute bottom-0 w-full">
-            <button id="nav-overview" class="p-2 text-sumtext flex flex-col items-center gap-1 w-20 relative" onclick="switchTab('overview')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg><span class="text-[10px] font-medium">Огляд</span><span id="inbox-badge" class="hidden absolute top-1 right-5 h-2 w-2 rounded-full bg-red-500"></span></button>
+            <button id="nav-overview" class="p-2 text-sumblue flex flex-col items-center gap-1 w-20 relative" onclick="switchTab('overview')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg><span class="text-[10px] font-medium">Огляд</span><span id="inbox-badge" class="hidden absolute top-1 right-5 h-2 w-2 rounded-full bg-red-500"></span></button>
             <button id="nav-analytics" class="p-2 text-sumtext flex flex-col items-center gap-1 w-20 relative" onclick="switchTab('analytics')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg><span class="text-[10px] font-medium">Стат</span></button>
             <button id="nav-achievements" class="p-2 text-sumtext flex flex-col items-center gap-1 w-20 relative" onclick="switchTab('achievements')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 5m10-5h3a3 3 0 01-3 5" /></svg><span class="text-[10px] font-medium">Досягнення</span></button>
             <button id="nav-invest" class="p-2 text-sumtext flex flex-col items-center gap-1 w-20 relative" onclick="openInvest()"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg><span class="text-[10px] font-medium">Інвестиції</span></button>
@@ -316,7 +321,7 @@
             </div>
         </div>
     </div>
-    <div id="toast" class="hidden fixed left-4 right-4 bottom-28 z-40 bg-[#332b1a] border border-[#f5a623] text-white text-sm font-semibold text-center rounded-2xl px-4 py-3 pointer-events-none"></div>
+    <div id="toast" class="hidden toast-top fixed left-4 right-4 z-40 bg-[#332b1a] border border-[#f5a623] text-white text-sm font-semibold text-center rounded-2xl px-4 py-3 pointer-events-none"></div>
 
     <!-- BALANCE CORRECTION MODAL -->
     <div id="balance-modal" class="hidden fixed inset-0 bg-[#0b0e14]/90 z-50 flex flex-col justify-end">

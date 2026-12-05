@@ -168,7 +168,7 @@ function pkoRowHtml(item, selectable) {
             <span class="block text-[11px] text-sumtext truncate">${shortDay(item.date)} · ${esc(title)}</span>
             ${note}
         </span>
-        <span class="text-sm font-bold shrink-0 ${item.amount > 0 ? 'text-[#10b981]' : 'text-white'}">${item.amount > 0 ? '+' : ''}${item.amount.toFixed(2)}</span>
+        <span class="text-sm font-bold shrink-0 ${item.amount > 0 ? 'text-[#10b981]' : 'text-white'}">${item.amount > 0 ? '+' : ''}${fmtNumber(item.amount)}</span>
     </label>`;
 }
 
@@ -201,7 +201,7 @@ function renderPko() {
         <label class="flex items-center gap-3 bg-sumbg rounded-xl px-3 py-3">
             <input type="checkbox" id="pko-autosave" ${pkoState.autosave ? 'checked' : ''} class="w-5 h-5 shrink-0">
             <span class="flex-1 text-sm text-white">🏦 Автозаощадження (${savings.length}) одним переказом у Скарбничку</span>
-            <span class="text-sm font-bold text-white shrink-0">${savingsSum.toFixed(2)}</span>
+            <span class="text-sm font-bold text-white shrink-0">${fmtNumber(savingsSum)}</span>
         </label>` : '';
 
     const notes = [

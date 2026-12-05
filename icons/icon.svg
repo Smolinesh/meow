@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232b44"/>
+      <stop offset="1" stop-color="#0b0e14"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- голова з вухами -->
+  <path fill="#f5a623" d="M120 262 L112 128 Q111 104 132 116 L206 168 Q230 160 256 160 Q282 160 306 168 L380 116 Q401 104 400 128 L392 262 Q404 290 404 312 C404 384 338 418 256 418 C174 418 108 384 108 312 Q108 290 120 262 Z"/>
+  <path fill="#d9830f" d="M137 148 L184 180 Q158 196 140 222 Z M375 148 L328 180 Q354 196 372 222 Z"/>
+  <!-- заплющені задоволені очі -->
+  <g fill="none" stroke="#1a1f2e" stroke-width="15" stroke-linecap="round">
+    <path d="M166 288 Q190 262 214 288"/>
+    <path d="M298 288 Q322 262 346 288"/>
+    <path d="M256 340 Q246 362 224 353 M256 340 Q266 362 288 353"/>
+  </g>
+  <path fill="#1a1f2e" d="M241 318 Q256 312 271 318 Q268 331 256 339 Q244 331 241 318 Z"/>
+  <!-- вуса -->
+  <g stroke="#ffe3ac" stroke-width="9" stroke-linecap="round">
+    <path d="M156 326 L70 312 M158 350 L76 366 M356 326 L442 312 M354 350 L436 366"/>
+  </g>
+</svg>

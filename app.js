@@ -231,7 +231,7 @@ async function enableFaceId() {
         const credential = await navigator.credentials.create({
             publicKey: {
                 challenge: crypto.getRandomValues(new Uint8Array(32)),
-                rp: { name: 'Finance' },
+                rp: { name: 'Meow' },
                 user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'owner', displayName: 'Власник' },
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
                 authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }

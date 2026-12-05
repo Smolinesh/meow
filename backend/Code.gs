@@ -1,5 +1,5 @@
 /**
- * Finance PWA — бекенд (Google Apps Script Web App).
+ * Meow — бекенд (Google Apps Script Web App).
  *
  * Секретів у цьому файлі немає: вони лежать у Script Properties.
  *   APP_TOKEN         — ключ доступу застосунку (створює setupSecrets)

@@ -1,7 +1,8 @@
 /**
  * Meow — бекенд (Google Apps Script Web App).
  *
- * Секретів у цьому файлі немає: вони лежать у Script Properties.
+ * Файли бекенду: Code.gs (операції, Monobank), Pko.gs (імпорт виписки), Capital.gs (капітал).
+ * Секретів у них немає: вони лежать у Script Properties.
  *   APP_TOKEN         — ключ доступу застосунку (створює setupSecrets)
  *   MONO_HOOK_SECRET  — секрет в адресі вебхука Monobank (створює setupSecrets)
  *   MONO_TOKEN        — токен Monobank API (вносиш вручну; для setMonobankWebhook і syncMonoAccounts)
@@ -19,6 +20,9 @@ const CURRENCY_NAMES = { 980: 'UAH', 985: 'PLN', 840: 'USD', 978: 'EUR' };
 // Позначка в колонці I: суму вніс не ти, а Monobank. Такі рядки не вчать категорії.
 const AUTO_MARK = 'auto';
 const ACCOUNTS = ['PKO', 'Monobank', 'Готівка', 'Скарбничка'];
+// Не гаманець: сюди «переказуються» гроші, вкладені в капітал. У загальний баланс не входить.
+const INVEST_ACCOUNT = 'Інвестиції';
+const CORRECTION_CATEGORIES = ['Корекція', 'Корекція балансу'];
 const TYPES = ['Expense', 'Income', 'Transfer'];
 const CAT_PENDING = '⚠️ Очікує конвертації';
 const CAT_UNKNOWN = 'Нерозподілене';
@@ -109,6 +113,8 @@ function doPost(e) {
 
     if (!secretMatches_(payload.token, 'APP_TOKEN')) return fail_('unauthorized');
     if (payload.action === 'list') return ok_(readAll_());
+    // Курс тягнемо до блокування, щоб не затримувати вебхук Monobank.
+    if (payload.action === 'capital') fxRates_();
     return withLock_(function () { return handleAction_(payload); });
   } catch (error) {
     // Помилки не записуються в таблицю, щоб сторонні запити не засмічували базу.
@@ -123,6 +129,16 @@ function handleAction_(p) {
     case 'edit': return editTx_(p);
     case 'split': return splitTx_(p);
     case 'setBudget': return setBudget_(p);
+    case 'pkoPreview': return pkoPreview_(p);
+    case 'pkoImport': return pkoImport_(p);
+    case 'capital': return capitalRead_();
+    case 'saveAsset': return saveAsset_(p);
+    case 'deleteAsset': return deleteAsset_(p);
+    case 'addAssetOp': return addAssetOp_(p);
+    case 'deleteAssetOp': return deleteAssetOp_(p);
+    case 'saveCapitalSettings': return saveCapitalSettings_(p);
+    case 'saveAwards': return saveAwards_(p);
+    case 'removeAward': return removeAward_(p);
   }
   if (p.source === 'pwa') return addFromApp_(p);
   throw new Error('invalid_request');
@@ -153,6 +169,8 @@ function readAll_() {
     } else if (type === 'Transfer') {
       if (from in balances) balances[from] -= amount;
       if (to in balances) balances[to] += amount;
+      if (to === INVEST_ACCOUNT) total -= amount;
+      if (from === INVEST_ACCOUNT) total += amount;
     }
 
     const isDate = row[1] instanceof Date;
@@ -201,11 +219,7 @@ function readBudgets_() {
 function setBudget_(p) {
   const category = requireCategory_(p.category);
   const limit = toNumber_(p.limit) === 0 ? 0 : requirePositive_(p.limit);
-  let sheet = spreadsheet_().getSheetByName(BUDGETS_SHEET);
-  if (!sheet) {
-    sheet = spreadsheet_().insertSheet(BUDGETS_SHEET);
-    sheet.appendRow(['Category', 'Limit']);
-  }
+  const sheet = sheetWithHeader_(BUDGETS_SHEET, ['Category', 'Limit']);
   const rows = sheet.getDataRange().getValues();
   for (let i = rows.length - 1; i > 0; i--) {
     if (normalizeCategory_(rows[i][0]) === category) sheet.deleteRow(i + 1);
@@ -259,7 +273,8 @@ function accountCurrency_(accountId) {
 }
 
 // Порядок: доставка → твій аркуш Rules → як ти категоризував цього торговця раніше → вбудовані правила → MCC.
-function categorize_(name, comment, type, mcc) {
+// data (необов'язково) — уже прочитані аркуші, щоб імпорт не читав таблицю для кожного рядка.
+function categorize_(name, comment, type, mcc, data) {
   const text = (name + ' ' + comment).toLowerCase();
   if (type === 'Expense' && wordRegex_(DELIVERY_WORDS, '').test(text)) return 'Їжа: Ресторани';
   const builtIn = matchBuiltIn_(text);
@@ -270,16 +285,17 @@ function categorize_(name, comment, type, mcc) {
   };
 
   if (type === 'Expense') {
-    const own = matchOwnRule_(text);
+    const own = matchOwnRule_(text, data);
     if (own) return refine(own);
   }
-  const learned = learnedCategory_(name, type);
+  const learned = learnedCategory_(name, type, data);
   if (learned) return refine(learned);
 
   if (type === 'Income') {
     if (wordRegex_(JAR_WORDS, '').test(text)) return 'Переказ';
+    if (/wynagrodz|pensja|salary|зарплат/.test(text)) return 'Зарплата';
     if (/кешбек|кешбэк|відсотк/.test(text)) return 'Відсотки';
-    if (/скасування|повернення|refund/.test(text)) return 'Повернення';
+    if (/скасування|повернення|refund|zwrot/.test(text)) return 'Повернення';
     if (/^від:/.test(text)) return 'Переказ';
     return 'Інше';
   }
@@ -305,10 +321,13 @@ function matchBuiltIn_(text) {
   return '';
 }
 
-function matchOwnRule_(text) {
+function ruleValues_() {
   const sheet = spreadsheet_().getSheetByName(RULES_SHEET);
-  if (!sheet) return '';
-  const rows = sheet.getDataRange().getValues().slice(1);
+  return sheet ? sheet.getDataRange().getValues() : [];
+}
+
+function matchOwnRule_(text, data) {
+  const rows = (data ? data.rules : ruleValues_()).slice(1);
   for (let i = 0; i < rows.length; i++) {
     const keyword = String(rows[i][0]).trim().toLowerCase();
     if (!keyword || !rows[i][1]) continue;
@@ -325,11 +344,11 @@ function merchantKey_(description) {
 }
 
 // Найчастіша категорія серед 5 останніх підтверджених операцій із тією самою назвою.
-function learnedCategory_(name, type) {
+function learnedCategory_(name, type, data) {
   const key = merchantKey_(name);
   if (!key) return '';
   const ignored = [CAT_PENDING, CAT_UNKNOWN, 'Корекція', ''];
-  const rows = txSheet_().getDataRange().getValues();
+  const rows = data ? data.tx : txSheet_().getDataRange().getValues();
   const recent = [];
   for (let i = rows.length - 1; i > 0 && recent.length < 5; i--) {
     const category = normalizeCategory_(rows[i][6]);
@@ -356,14 +375,23 @@ function isJarAccount_(accountId) {
   return listProperty_('MONO_JAR_IDS').indexOf(accountId) !== -1;
 }
 
+// Рядки, створені операціями капіталу, змінюються лише разом із ними.
+function requireOwnRow_(values) {
+  if (values[4] === INVEST_ACCOUNT || values[5] === INVEST_ACCOUNT || String(values[0]).indexOf('inv-') === 0) {
+    throw new Error('invalid_investment_row');
+  }
+}
+
 function deleteTx_(p) {
   const found = findTx_(p.id);
+  requireOwnRow_(found.values);
   found.sheet.deleteRow(found.rowNumber);
   return ok_();
 }
 
 function editTx_(p) {
   const found = findTx_(p.id);
+  requireOwnRow_(found.values);
   const row = found.values.slice(0, 8);
 
   if (p.date !== undefined) row[1] = requireDate_(p.date);
@@ -387,6 +415,7 @@ function editTx_(p) {
 
 function splitTx_(p) {
   const found = findTx_(p.id);
+  requireOwnRow_(found.values);
   const orig = found.values;
   const splits = p.splits;
   if (!Array.isArray(splits) || splits.length < 2 || splits.length > 30) throw new Error('invalid_split_count');
@@ -408,6 +437,30 @@ function splitTx_(p) {
 }
 
 // ---------- Допоміжні функції ----------
+
+// Додає кілька рядків одним записом.
+function appendRows_(sheet, rows) {
+  if (!rows.length) return;
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length)
+    .setValues(rows.map(function (row) { return row.map(safeCell_); }));
+}
+
+function sheetWithHeader_(name, header) {
+  let sheet = spreadsheet_().getSheetByName(name);
+  if (!sheet) {
+    sheet = spreadsheet_().insertSheet(name);
+    sheet.appendRow(header);
+  }
+  return sheet;
+}
+
+// Дати в таблиці бувають датами або текстом «30.11.2026 00:00:00» (давні імпорти).
+function sheetDate_(value) {
+  if (value instanceof Date) return value;
+  const dotted = String(value).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if (dotted) return new Date(+dotted[3], dotted[2] - 1, +dotted[1], +(dotted[4] || 0), +(dotted[5] || 0));
+  return new Date(value);
+}
 
 function appendOnce_(row) {
   const sheet = txSheet_();

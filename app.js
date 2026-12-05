@@ -111,7 +111,16 @@ const ERROR_TEXT = {
     invalid_amount: 'Некоректна сума.',
     invalid_same_account: 'Рахунки переказу мають бути різними.',
     invalid_split_sum: 'Сума частин не дорівнює сумі операції.',
-    invalid_id_not_found: 'Операцію не знайдено. Онови список.'
+    invalid_id_not_found: 'Операцію не знайдено. Онови список.',
+    invalid_quantity: 'Не вистачає кількості: перевір суму й дати операцій.',
+    invalid_op_order: 'Спочатку видали пізніші продажі чи зняття.',
+    invalid_asset_not_empty: 'Спочатку обнули актив (продаж, зняття або залишок 0).',
+    invalid_asset_locked: 'В активу вже є операції: валюту й тип змінити не можна.',
+    invalid_symbol: 'Тікер має вигляд БІРЖА:ТІКЕР, лише латиниця та цифри.',
+    invalid_investment_row: 'Це операція капіталу. Змінюй її у вкладці «Капітал».',
+    invalid_link: 'Цей запис не можна прив’язати. Онови список і вибери ще раз.',
+    invalid_stale_statement: 'У застосунку є новіші операції PKO, ніж у виписці. Вирівнювати до неї не можна.',
+    invalid_statement: 'Не вдалося прийняти виписку.'
 };
 const errorText = error => error instanceof ServerError ? (ERROR_TEXT[error.message] || `Помилка сервера: ${error.message}`) : 'Помилка мережі.';
 
@@ -141,7 +150,7 @@ function showAuthScreen(message = '') {
     updatePinDots();
     show($('app-screen'), false);
     $('app-screen').classList.remove('flex');
-    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal'].forEach(id => show($(id), false));
+    ['tx-modal', 'balance-modal', 'period-modal', 'budget-modal', 'pko-modal', 'asset-modal', 'op-modal', 'capset-modal', 'toast'].forEach(id => show($(id), false));
     show($('auth-screen'), true);
     show($('setup-panel'), !isConfigured());
     show($('pin-panel'), isConfigured());
@@ -150,6 +159,7 @@ function showAuthScreen(message = '') {
 
 function forgetDevice(message) {
     [STORE.token, STORE.pin, STORE.fails, STORE.passkey].forEach(key => localStorage.removeItem(key));
+    resetCapital();
     showAuthScreen(message);
 }
 
@@ -276,7 +286,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ===================== Дані та офлайн-черга =====================
 
-const state = { transactions: [], balances: {}, budgets: {}, tab: 'overview', subView: { type: null, name: null, sub: null } };
+const state = { synced: false, transactions: [], balances: {}, budgets: {}, tab: 'overview', subView: { type: null, name: null, sub: null } };
 
 function updateSyncButton(label) {
     const waiting = readList(STORE.queue).length;
@@ -293,10 +303,13 @@ async function syncData() {
         state.balances = data.balances;
         state.budgets = data.budgets || {};
         renderBalances(data.balance);
+        state.synced = true;
         renderTransactions();
         updateAnalytics();
         if (state.tab === 'sub-transactions') refreshSubView();
         updateSyncButton();
+        // Капітал перечитуємо одразу, якщо змінилися залишки на гаманцях.
+        refreshCapital(Boolean(capUi.data) && JSON.stringify(capUi.data.ledger) !== JSON.stringify(data.balances));
     } catch (error) {
         updateSyncButton();
         handleError(error);
@@ -383,8 +396,9 @@ window.addEventListener('online', () => flushQueue().finally(syncData));
 
 // ===================== Навігація =====================
 
-const VIEWS = ['overview', 'inbox', 'accounts', 'analytics', 'settings', 'sub-transactions'];
-const TAB_TITLES = { overview: 'Огляд', inbox: 'Inbox', accounts: 'Рахунки', analytics: 'Статистика', settings: 'Безпека' };
+const SUB_VIEWS = ['sub-transactions', 'quests', 'asset'];
+const TAB_TITLES = { overview: 'Огляд', inbox: 'Inbox', accounts: 'Рахунки', capital: 'Капітал', analytics: 'Статистика', settings: 'Безпека' };
+const VIEWS = Object.keys(TAB_TITLES).concat(SUB_VIEWS);
 
 function switchTab(tab) {
     state.tab = tab;
@@ -393,20 +407,25 @@ function switchTab(tab) {
         $(`nav-${view}`).classList.toggle('text-sumblue', view === tab);
         $(`nav-${view}`).classList.toggle('text-sumtext', view !== tab);
     });
-    const isSub = tab === 'sub-transactions';
+    const isSub = SUB_VIEWS.includes(tab);
+    if (tab !== 'sub-transactions' && isSub) {
+        show($('btn-edit-balance'), false);
+        show($('sub-header-placeholder'), true);
+    }
     show($('main-header'), !isSub);
     show($('sub-header'), isSub);
     show($('main-nav'), !isSub);
-    show($('btn-add-modal'), !isSub);
+    show($('btn-add-modal'), !isSub && tab !== 'capital');
     if (!isSub) {
         $('main-nav').classList.add('flex');
         $('header-title').textContent = TAB_TITLES[tab];
     }
     if (tab === 'analytics') updateAnalytics();
+    if (tab === 'capital') { renderCapital(); refreshCapital(); }
 }
 
 function closeSubView() {
-    switchTab(state.subView.type === 'account' ? 'accounts' : 'analytics');
+    switchTab(state.subView.back || (state.subView.type === 'account' ? 'accounts' : 'analytics'));
 }
 
 // ===================== Списки операцій =====================
@@ -696,6 +715,7 @@ function resetSplit() {
 function openTxModal(id) {
     const tx = id ? state.transactions.find(t => t.id === id) : null;
     if (id && !tx) return;
+    if (tx && (id.startsWith('inv-') || [tx.accountFrom, tx.accountTo].includes('Інвестиції'))) return alert(ERROR_TEXT.invalid_investment_row);
     form.editing = tx;
     $('modal-title').textContent = tx ? 'Редагування' : 'Нова операція';
     show($('btn-delete-tx'), Boolean(tx));
@@ -1069,7 +1089,7 @@ document.addEventListener('click', event => {
     }
 });
 
-$('btn-sync').onclick = () => flushQueue().finally(syncData);
+$('btn-sync').onclick = () => { capUi.loadedAt = 0; flushQueue().finally(syncData); };
 $('search-input').oninput = renderOverview;
 $('search-input').onkeydown = event => { if (event.key === 'Enter') event.target.blur(); };
 $('search-clear').onclick = clearSearch;
@@ -1080,6 +1100,7 @@ $('btn-setup').onclick = saveSetup;
 $('form-acc2').onchange = () => fillSubcategories();
 $('btn-save-budget').onclick = () => saveBudget($('btn-save-budget'), false);
 $('btn-remove-budget').onclick = () => saveBudget($('btn-remove-budget'), true);
+initCapital();
 
 buildNumpad();
 showAuthScreen();

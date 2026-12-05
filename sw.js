@@ -1,6 +1,6 @@
 // Файли застосунку: спочатку мережа, кеш лише як запас для офлайну.
 // Тому після оновлення на GitHub не треба вручну міняти версію кешу.
-const CACHE_NAME = 'meow-v3';
+const CACHE_NAME = 'meow-v4';
 const APP_FILES = ['./', './index.html', './app.js', './game.js', './pko.js', './capital.js', './styles.css', './manifest.json', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 const CDN_HOSTS = ['cdn.jsdelivr.net'];
 

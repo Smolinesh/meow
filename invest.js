@@ -186,8 +186,7 @@ function renderTotal(body, data) {
         </button>`;
     }).join('');
     const series = chartSeries(data, INVEST_SECTIONS, capUi.period, range);
-    // Частки портфеля є лише на сьогодні, для минулого періоду їх не показуємо.
-    const parts = past ? [] : allocation(data, INVEST_SECTIONS);
+    const parts = allocation(data, INVEST_SECTIONS, past ? invIso(range.end) : '');
 
     body.innerHTML = [
         periodBarHtml('invest'),
@@ -356,9 +355,9 @@ function renderStats(body, data) {
     const count = kind => inPeriod.filter(op => op.kind === kind).length;
     const counts = [['deposit', 'поповнень'], ['buy', 'купівель'], ['sell', 'продажів'], ['withdraw', 'виведень']]
         .map(([kind, label]) => `${label}: ${count(kind)}`).join(' · ');
-    const parts = allocation(data, [name]);
+    const parts = allocation(data, [name], pastRange(range) ? invIso(range.end) : '');
     const groups = name === 'stocks' ? Object.entries(STOCK_GROUPS)
-        .map(([cls, title]) => [title, sectionAssets(data, name).filter(a => a.cls === cls).reduce((sum, a) => sum + (a.valueUSD || 0), 0)])
+        .map(([cls, title]) => [title, parts.filter(p => p.cls === cls).reduce((sum, p) => sum + p.value, 0)])
         .filter(([, value]) => value > 0) : [];
     const groupTotal = groups.reduce((sum, [, value]) => sum + value, 0);
 

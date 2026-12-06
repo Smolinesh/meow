@@ -120,14 +120,26 @@ function chartSeries(data, sections, period, range, { assetId = '', now = new Da
     };
 }
 
-// Частки портфеля: кожна монета чи папір і вільні гроші.
-function allocation(data, sections) {
-    const parts = data.assets.filter(a => sections.includes(a.section) && !a.archived && a.valueUSD > 0)
-        .map(a => ({ key: a.id, name: a.name, cls: a.cls, section: a.section, value: a.valueUSD }));
-    sections.forEach(name => {
-        const cash = data.sections[name].cashUSD;
-        if (cash > 0.005) parts.push({ key: '@' + name, name: name === 'crypto' ? 'Вільні на біржі' : 'Вільні в брокера', cls: 'free', section: name, value: cash });
-    });
+// Частки портфеля: кожна монета чи папір і вільні гроші. З day — на кінець того дня за записаними значеннями.
+function allocation(data, sections, day = '') {
+    let parts;
+    if (day) {
+        const row = data.daily.filter(r => r.date <= day).pop();
+        if (!row) return [];
+        const values = row.values || {};
+        parts = data.assets.filter(a => sections.includes(a.section) && Array.isArray(values[a.id]) && values[a.id][0] > 0)
+            .map(a => ({ key: a.id, name: a.name, cls: a.cls, section: a.section, value: values[a.id][0] }));
+        sections.forEach(name => {
+            if (values['@' + name] > 0.005) parts.push({ key: '@' + name, name: name === 'crypto' ? 'Вільні на біржі' : 'Вільні в брокера', cls: 'free', section: name, value: values['@' + name] });
+        });
+    } else {
+        parts = data.assets.filter(a => sections.includes(a.section) && !a.archived && a.valueUSD > 0)
+            .map(a => ({ key: a.id, name: a.name, cls: a.cls, section: a.section, value: a.valueUSD }));
+        sections.forEach(name => {
+            const cash = data.sections[name].cashUSD;
+            if (cash > 0.005) parts.push({ key: '@' + name, name: name === 'crypto' ? 'Вільні на біржі' : 'Вільні в брокера', cls: 'free', section: name, value: cash });
+        });
+    }
     const total = invSum(parts, p => p.value);
     return parts.sort((a, b) => b.value - a.value).map(p => ({ ...p, share: total ? p.value / total : 0 }));
 }

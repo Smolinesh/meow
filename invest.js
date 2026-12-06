@@ -29,6 +29,7 @@ const invUi = { charts: [], statsSection: 'crypto', op: null, value: null, stale
 
 const usdRate = () => capUi.data?.fx.rates.USD || 0;
 const plnHint = value => usdRate() ? `≈ ${money(Math.round(value * usdRate()))}` : '';
+const END_OF_PERIOD = { day: 'На кінець дня', week: 'На кінець тижня', month: 'На кінець місяця', year: 'На кінець року' };
 const pastRange = range => range.end < startOfDay(new Date());
 const inRange = (day, range) => day >= isoDay(range.start) && day <= isoDay(range.end);
 const actionButton = (action, text, extra = 'text-sumink bg-sumsoft', section = '') =>
@@ -162,17 +163,21 @@ function monthsUntil(day) {
 function renderTotal(body, data) {
     const range = periodRange(capUi.period);
     const result = periodResult(data, INVEST_SECTIONS, capUi.period, range);
-    const total = data.totals.netUSD;
+    const past = pastRange(range);
+    // У минулому періоді показуємо стан на його кінець, а не сьогоднішній.
+    const total = past ? result.value : data.totals.netUSD;
     const used = INVEST_SECTIONS.some(name => data.sections[name].used);
     if (!used) {
         body.innerHTML = heroCard('#5154d4', `<p class="text-lg font-semibold">Тут поки порожньо</p>
             <p class="text-[13px] leading-relaxed">Натисни «+» і запиши те, що вже маєш («Вже маю»), або перше поповнення біржі чи брокера. Подушка рахується окремо і сюди не входить.</p>`) + goalsHtml(data);
         return;
     }
-    const sum = (data.sections.crypto.valueUSD + data.sections.stocks.valueUSD) || 0;
+    const sectionValue = name => past ? periodResult(data, [name], capUi.period, range).value : data.sections[name].valueUSD;
+    const values = Object.fromEntries(INVEST_SECTIONS.map(name => [name, sectionValue(name)]));
+    const sum = INVEST_SECTIONS.reduce((acc, name) => acc + (values[name] || 0), 0);
     const tiles = INVEST_SECTIONS.map(name => {
         const ui = SECTION_UI[name];
-        const value = data.sections[name].valueUSD;
+        const value = values[name];
         const share = sum > 0 ? value / sum : 0;
         return `<button type="button" data-inv-go="${ui.tab}" class="rounded-[20px] p-4 text-left space-y-2 text-white active:opacity-80" style="${heroStyle(ui.color)}">
             <span class="flex justify-between items-center text-sm font-semibold"><span class="flex items-center gap-2">${iconSvg(ui.icon, '#ffffff', 22)}${ui.title}</span><span>${(share * 100).toFixed(0)}%</span></span>
@@ -181,16 +186,17 @@ function renderTotal(body, data) {
         </button>`;
     }).join('');
     const series = chartSeries(data, INVEST_SECTIONS, capUi.period, range);
-    const parts = allocation(data, INVEST_SECTIONS);
+    // Частки портфеля є лише на сьогодні, для минулого періоду їх не показуємо.
+    const parts = past ? [] : allocation(data, INVEST_SECTIONS);
 
     body.innerHTML = [
         periodBarHtml('invest'),
         heroCard('#5154d4', `<div class="text-center space-y-1">
-            <p class="text-sm font-medium">Зараз</p>
+            <p class="text-sm font-medium">${past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : 'Зараз'}</p>
             <p class="text-4xl font-bold">${total === null ? '—' : usd(total)}</p>
             <p class="text-sm">${total === null ? '' : plnHint(total)}</p>
             <div class="!mt-3 bg-sumcard rounded-2xl px-3 py-2">${changeHtml(result)}</div>
-            ${pastRange(range) && result.value !== null ? `<p class="text-xs">На кінець періоду було ${usd(result.value)}</p>` : ''}
+            ${past && total === null ? '<p class="text-xs">За цей період значень не записано</p>' : ''}
         </div>`),
         warningsHtml(data),
         `<div class="grid grid-cols-2 gap-3">${tiles}</div>`,
@@ -229,7 +235,7 @@ function statsTableHtml(data, name, range) {
     return heroCard(SECTION_UI[name].color, `<div class="grid grid-cols-2 gap-2">
             ${statCell('Вкладено', usd(flows.deposited), plnHint(flows.deposited))}
             ${statCell('Виведено', usd(flows.withdrawn), plnHint(flows.withdrawn))}
-            ${statCell(past ? 'На кінець періоду' : 'Зараз', value === null ? '—' : usd(value), value === null ? 'не записано' : plnHint(value))}
+            ${statCell(past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : 'Зараз', value === null ? '—' : usd(value), value === null ? 'не записано' : plnHint(value))}
             ${resultCell}
         </div>
         <p class="text-[11px] text-center">${notes}</p>`);

@@ -10,7 +10,7 @@ const API_TIMEOUT_MS = 45 * 1000;
 
 const STORE = {
     token: 'ft.token', pin: 'ft.pin', fails: 'ft.fails', passkey: 'ft.passkey',
-    queue: 'offlineTxQueue', wallets: 'ft.wallets'
+    queue: 'offlineTxQueue', wallets: 'ft.wallets', testMode: 'ft.testmode'
 };
 
 const ACCOUNTS = {
@@ -313,6 +313,23 @@ function renderSecurity() {
     const enabled = Boolean(localStorage.getItem(STORE.passkey));
     show($('btn-faceid'), !enabled);
     show($('faceid-on'), enabled);
+    const testing = isTestMode();
+    $('btn-testmode').textContent = testing ? '🧪 Тестовий режим увімкнено: вимкнути' : '🧪 Тестовий режим (без нагород)';
+    show($('testmode-note'), testing);
+}
+
+// Тестовий режим діє лише на цьому пристрої: нагороди не записуються в таблицю, решта працює як завжди.
+const isTestMode = () => localStorage.getItem(STORE.testMode) === '1';
+
+function toggleTestMode() {
+    if (isTestMode()) {
+        if (!confirm('Вимкнути тестовий режим? Нагороди за дані, які зараз у таблиці (разом з тестовими), будуть записані. Спершу видали тестові операції.')) return;
+        localStorage.removeItem(STORE.testMode);
+    } else {
+        localStorage.setItem(STORE.testMode, '1');
+    }
+    renderSecurity();
+    renderGame();
 }
 
 function confirmForget() {
@@ -1293,7 +1310,7 @@ if (window.Chart) Object.assign(Chart.defaults, { color: '#a6abc3', borderColor:
 // Кнопки в розмітці описані атрибутами data-act та data-arg, а не вбудованим кодом: тоді CSP може забороняти вбудовані скрипти.
 const CLICK_ACTIONS = {
     tab: switchTab, invest: openInvest, back: closeSubView, 'edit-balance': openBalanceModal, 'save-balance': saveNewBalance,
-    account: openAccountDetails, faceid: enableFaceId, lock: () => showAuthScreen(), forget: confirmForget,
+    account: openAccountDetails, faceid: enableFaceId, 'test-mode': toggleTestMode, lock: () => showAuthScreen(), forget: confirmForget,
     'close-tx': closeTxModal, 'form-type': setFormType, split: toggleSplitMode, 'split-row': () => addSplitRow(),
     close: id => show($(id), false)
 };

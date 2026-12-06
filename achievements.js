@@ -134,7 +134,10 @@ function renderAchievements() {
             : ''}`, '!px-3 !pt-5 !pb-3')
     ].join('')).join('');
 
+    const testBanner = isTestMode()
+        ? '<p class="text-xs text-center text-sumink bg-sumsoft rounded-2xl px-3 py-2">🧪 Тестовий режим: нагороди не записуються в таблицю</p>' : '';
     $('quests-body').innerHTML = [
+        testBanner,
         catCard(game),
         roadCard(game.road),
         heading('Цей тиждень'), tintCard('#138a7a', game.weekly.map(questRow).join('')),

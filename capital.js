@@ -70,7 +70,7 @@ function renderGame() {
 async function saveEarnedAwards() {
     const earned = capUi.game?.earned || [];
     // Без свіжих операцій підрахунок неповний: порожній список виглядав би як «спокійні дні».
-    if (!state.synced || !earned.length || capUi.saving || !navigator.onLine) return;
+    if (!state.synced || !earned.length || capUi.saving || !navigator.onLine || isTestMode()) return;
     capUi.saving = true;
     try {
         const today = toDateInput(new Date());

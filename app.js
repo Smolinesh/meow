@@ -523,7 +523,10 @@ const openSettings = () => openScreen('settings', 'Налаштування', st
 
 function closeSubView() {
     shownSubView = '';
-    switchTab(state.subView.back || 'overview');
+    const back = state.subView.back || 'overview';
+    // З монети повертаємось у статистику розділу, а не в нікуди.
+    if (back === 'invstats') return openStats(invUi.statsSection);
+    switchTab(back);
 }
 
 // ===================== Списки операцій =====================

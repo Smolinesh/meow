@@ -169,7 +169,7 @@ function renderTotal(body, data) {
     const used = INVEST_SECTIONS.some(name => data.sections[name].used);
     if (!used) {
         body.innerHTML = heroCard('#5154d4', `<p class="text-lg font-semibold">Тут поки порожньо</p>
-            <p class="text-[13px] leading-relaxed">Натисни «+» і запиши те, що вже маєш («Вже маю»), або перше поповнення біржі чи брокера. Подушка рахується окремо і сюди не входить.</p>`) + goalsHtml(data);
+            <p class="text-[13px] leading-relaxed">Натисни «+» і запиши перше поповнення біржі чи брокера або купівлю. Подушка рахується окремо і сюди не входить.</p>`) + goalsHtml(data);
         return;
     }
     const sectionValue = name => past ? periodResult(data, [name], capUi.period, range).value : data.sections[name].valueUSD;
@@ -229,7 +229,6 @@ function statsTableHtml(data, name, range) {
         : statCell('Результат', signedUsd(result.result), result.percent === null ? '' : percentText(result.percent), pnlColor(result.result));
     const notes = [
         capUi.period.type !== 'all' ? `Вкладено за весь час: <b>${usd(stats.investedUSD)}</b>` : `Вкладено мінус виведено: <b>${usd(stats.investedUSD)}</b>`,
-        stats.baselineUSD !== null ? `у тому числі до обліку ${usd(stats.baselineUSD)}` : ''
     ].filter(Boolean).join(' · ');
     return heroCard(SECTION_UI[name].color, `<div class="grid grid-cols-2 gap-2">
             ${statCell('Вкладено', usd(flows.deposited), plnHint(flows.deposited))}
@@ -318,12 +317,21 @@ function sortedOps(data, ops) {
 function renderSection(body, data, name) {
     const range = periodRange(capUi.period);
     const ops = sortedOps(data, opsOf(data, [name]).filter(op => capUi.period.type === 'all' || inRange(op.date, range)));
+    const result = periodResult(data, [name], capUi.period, range);
+    const past = pastRange(range);
+    const value = past ? result.value : data.sections[name].valueUSD;
+    const change = data.sections[name].used ? changeHtml(result)
+        : '<p class="text-xs text-sumtext">Поки порожньо. Натисни «+» і запиши перше поповнення.</p>';
     body.innerHTML = [
         periodBarHtml('invest'),
-        statsTableHtml(data, name, range),
+        heroCard(SECTION_UI[name].color, `<div class="text-center space-y-1">
+            <p class="text-sm font-medium">${past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : 'Зараз'}</p>
+            <p class="text-4xl font-bold">${value === null ? '—' : usd(value)}</p>
+            <p class="text-sm">${value === null ? '' : plnHint(value)}</p>
+            <div class="!mt-3 bg-sumcard rounded-2xl px-3 py-2">${change}</div>
+        </div>`),
         warningsHtml(data),
-        `<div class="grid grid-cols-2 gap-3">${actionButton('stats', '📊 Статистика', 'text-white bg-sumacc', name)}${actionButton('baseline', '✎ Вклав раніше', 'text-sumacc bg-sumcard', name)}</div>`,
-        holdingsHtml(data, name),
+        `<div class="grid">${actionButton('stats', '📊 Статистика', 'text-white bg-sumacc', name)}</div>`,
         heading('Операції', ops.length ? String(ops.length) : ''),
         ops.length ? `<div class="space-y-2">${ops.map(op => opRowHtml(data, op)).join('')}</div>`
             : `<p class="text-xs text-sumtext px-1">${capUi.period.type === 'all' ? 'Ще немає операцій.' : 'За цей період операцій немає.'}</p>`
@@ -370,6 +378,8 @@ function renderStats(body, data) {
             lineChartHtml('inv-growth', legendItem(ui.color, 'Вартість') + legendItem(INVESTED_COLOR, coin ? 'Заплачено' : 'Вкладено', true),
                 'Пунктир рахується з дат операцій. Вартість по днях накопичується від запуску.')),
         parts.length ? card(`<h2 class="text-sm font-medium text-sumink">Частки портфеля</h2>` + pieHtml('inv-share', parts)) : '',
+        holdingsHtml(data, name),
+        pastRange(range) ? '<p class="text-[11px] text-sumtext px-1">Склад і суми в ньому показані на сьогодні.</p>' : '',
         groups.length ? card(`<h2 class="text-sm font-medium text-sumink">Акції та фонди</h2>` + groups.map(([title, value]) => `
             <div class="space-y-1"><div class="flex justify-between text-sm"><span class="text-sumink">${title}</span><span class="text-sumtext">${usd(value)} · <b class="text-sumink">${(value / groupTotal * 100).toFixed(0)}%</b></span></div>${bar(value / groupTotal, ui.color)}</div>`).join('')) : ''
     ].join('');
@@ -450,16 +460,6 @@ function openValue({ title, hint, label = '', value = '', currencies = false, li
     show($('value-modal'), true);
 }
 
-function openBaseline(name) {
-    const stats = capUi.data.sections[name];
-    openValue({
-        title: `Вклав раніше · ${SECTION_UI[name].title}`,
-        hint: 'Скільки всього ти заніс до того, як почав записувати тут (без поповнень, які вже є в списку). Ця сума замінює пораховану з «Вже маю». 0 — прибрати.',
-        label: 'Сума', value: stats.baselineUSD ?? '', currencies: true,
-        payload: (amount, currency, clientId) => ({ action: 'addAssetOp', clientId, assetId: '@' + name, kind: 'baseline', amount, currency, date: toDateInput(new Date()) + 'T12:00:00' })
-    });
-}
-
 function openCash(name) {
     openValue({
         title: SECTION_UI[name].free,
@@ -509,15 +509,15 @@ function saveValue() {
 
 // ---------- Новий запис ----------
 
-const OP_LABELS = { deposit: 'Поповнення', buy: 'Купівля', sell: 'Продаж', withdraw: 'Виведення', start: 'Вже маю', income: 'Дивіденди' };
+const OP_LABELS = { deposit: 'Поповнення', buy: 'Купівля', sell: 'Продаж', withdraw: 'Виведення', income: 'Дивіденди' };
 const isCashKind = kind => kind === 'deposit' || kind === 'withdraw';
 
 function openOpSheet(section, assetId = '') {
     if (!capUi.data) return;
     const fixed = Boolean(assetId);
     const kinds = fixed
-        ? ['buy', 'sell', 'start'].concat(section === 'stocks' ? ['income'] : [])
-        : ['deposit', 'buy', 'sell', 'withdraw', 'start'].concat(section === 'stocks' ? ['income'] : []);
+        ? ['buy', 'sell'].concat(section === 'stocks' ? ['income'] : [])
+        : ['deposit', 'buy', 'sell', 'withdraw'].concat(section === 'stocks' ? ['income'] : []);
     invUi.op = { section, assetId, fixed, kinds, kind: '', coin: '', clientId: newId(), assetClientId: newId(), autofill: '' };
     const ui = SECTION_UI[section];
     $('op-title').textContent = fixed ? capUi.data.assets.find(a => a.id === assetId).name : ui.title;
@@ -550,15 +550,14 @@ function setOpKind(kind) {
         buy: 'Купівля: кількість і скільки за все заплатив.',
         sell: 'Продаж: скільки продав і скільки за це отримав.',
         withdraw: `Гроші, які ти забрав ${ui.from}.`,
-        start: 'Те, що вже є з часів до обліку. Гаманці не змінюються.',
         income: 'Дивіденди чи відсотки.'
     }[kind];
 
     const needsAsset = !isCashKind(kind);
     show($('op-asset-row'), needsAsset && !op.fixed);
     if (needsAsset && !op.fixed) {
-        const held = sectionAssets(data, op.section).filter(a => kind === 'buy' || kind === 'start' || a.qty > 0 || kind === 'income');
-        const canCreate = kind === 'buy' || kind === 'start';
+        const held = sectionAssets(data, op.section).filter(a => kind === 'buy' || a.qty > 0 || kind === 'income');
+        const canCreate = kind === 'buy';
         $('op-asset').innerHTML = held.map(a => option(a.id, a.name)).join('') + (canCreate ? option(NEW_ASSET, ui.newOne) : '');
         if (!held.length && !canCreate) $('op-asset').innerHTML = option('', 'Спершу додай купівлю');
         if ([...$('op-asset').options].some(o => o.value === op.assetId)) $('op-asset').value = op.assetId;
@@ -621,7 +620,7 @@ function updateOpFields() {
     const currency = opCurrency();
     $('op-amount-label').textContent = {
         deposit: 'Сума', withdraw: 'Сума', buy: `Скільки заплатив за все (${currency})`, sell: `Скільки отримав за все (${currency})`,
-        start: `Скільки за це заплачено, ${currency} (можна не вписувати)`, income: `Сума (${currency})`
+        income: `Сума (${currency})`
     }[op.kind];
 
     const direction = walletDirection();
@@ -661,7 +660,7 @@ function saveOp() {
     const op = invUi.op;
     const kind = op.kind;
     const amount = $('op-amount').value.trim();
-    if (!(Number(amount) > 0) && !(kind === 'start' && amount === '')) return alert('Введи суму.');
+    if (!(Number(amount) > 0)) return alert('Введи суму.');
     const direction = walletDirection();
     const account = direction ? $('op-account').value : '';
     const linkTx = account ? $('op-link').value : '';
@@ -838,7 +837,6 @@ function onInvestClick(event) {
     if ((hit = find('[data-inv-action]'))) {
         const { invAction, section } = hit.dataset;
         if (invAction === 'stats') return openStats(section);
-        if (invAction === 'baseline') return openBaseline(section);
         if (invAction === 'cash') return openCash(section);
         if (invAction === 'goals') return openGoals();
         if (invAction === 'cushion-goal') return openCushionGoal();

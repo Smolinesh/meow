@@ -6,7 +6,11 @@ const capUi = { data: null, state: 'loading', loadedAt: 0, saving: false, game: 
 
 const CAPITAL_STALE_MS = 5 * 60 * 1000;
 
-const num = (value, digits = 2) => Number(value || 0).toLocaleString('uk-UA', { minimumFractionDigits: 0, maximumFractionDigits: digits });
+const numFormats = new Map();
+const num = (value, digits = 2) => {
+    if (!numFormats.has(digits)) numFormats.set(digits, new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 0, maximumFractionDigits: digits }));
+    return numFormats.get(digits).format(Number(value || 0));
+};
 const money = (value, currency = 'PLN') => `${num(value)} ${currency}`;
 const usd = value => `${value < -0.005 ? '−' : ''}$${num(Math.abs(value), Math.abs(value) < 1000 ? 2 : 0)}`;
 const signed = (value, currency) => `${value > 0 ? '+' : ''}${money(value, currency)}`;

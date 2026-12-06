@@ -10,7 +10,8 @@ let openedGroup = '';
 
 function wearChoice() {
     try {
-        return JSON.parse(localStorage.getItem(WEAR_KEY)) || {};
+        const saved = JSON.parse(localStorage.getItem(WEAR_KEY));
+        return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
     } catch {
         return {};
     }
@@ -263,7 +264,7 @@ function fillAchievement() {
                 <span class="flex items-center gap-2 text-xs text-sumtext">${step.accessory ? accessorySvg(step.accessory, 26) : ''}${a.accessoryAt === step.id ? accessorySvg(a.accessory, 26) : ''}+${step.xp} XP</span>
             </div>`).join('');
     } else if (a.kind === 'repeat') {
-        list = a.times.slice(-6).reverse().map(t => `<div class="flex justify-between text-sm bg-sumgood/25 rounded-xl px-3 py-2"><span class="text-sumink">✓ ${t.when}</span></div>`).join('')
+        list = a.times.slice(-6).reverse().map(t => `<div class="flex justify-between text-sm bg-sumgood/25 rounded-xl px-3 py-2"><span class="text-sumink">✓ ${esc(t.when)}</span></div>`).join('')
             || '<p class="text-xs text-sumtext text-center">Ще жодного разу.</p>';
     }
     const count = a.kind === 'repeat' ? `Виконано: ${a.count}` : a.kind === 'tiers' ? `Сходинки: ${a.done} з ${a.total}` : a.count !== undefined ? `Виконано тижнів: ${a.count}` : '';

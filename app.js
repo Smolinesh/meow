@@ -5,10 +5,12 @@
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyUYcXCmaaLYy6LulCMbLJDl2aVfF2qdmZITp-MoNptHnH9CvJX2ndKzib4XAOta9r6Iw/exec';
 const MAX_PIN_ATTEMPTS = 5;
 const LOCK_AFTER_MS = 5 * 60 * 1000;
+// Без обмеження завислий запит тримав би кнопки заблокованими, а чергу офлайн-операцій зупиненою.
+const API_TIMEOUT_MS = 45 * 1000;
 
 const STORE = {
     token: 'ft.token', pin: 'ft.pin', fails: 'ft.fails', passkey: 'ft.passkey',
-    queue: 'offlineTxQueue', rejected: 'ft.rejected', wallets: 'ft.wallets'
+    queue: 'offlineTxQueue', wallets: 'ft.wallets'
 };
 
 const ACCOUNTS = {
@@ -91,10 +93,8 @@ function readList(key) {
 }
 const writeList = (key, list) => localStorage.setItem(key, JSON.stringify(list));
 
-function toDateInput(date) {
-    const pad = n => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+// Дата для поля вводу «2026-12-06»: та сама, що isoDay у period.js.
+const toDateInput = isoDay;
 
 // Час «як на годиннику», без поясу: інакше дата зсувається, коли пояс телефона й таблиці різні.
 function toWallClock(date) {
@@ -102,23 +102,39 @@ function toWallClock(date) {
     return `${toDateInput(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+// Дати розбираються тисячі разів за оновлення (списки, статистика, пошук), тому розібране запам'ятовуємо.
+const parsedDates = new Map();
+
 function parseTxDate(value) {
     const text = String(value || '');
-    const dotted = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
-    if (dotted) return new Date(+dotted[3], dotted[2] - 1, +dotted[1], +(dotted[4] || 0), +(dotted[5] || 0));
-    const date = new Date(text);
-    return isNaN(date) ? new Date() : date;
+    let time = parsedDates.get(text);
+    if (time === undefined) {
+        const dotted = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+        const date = dotted ? new Date(+dotted[3], dotted[2] - 1, +dotted[1], +(dotted[4] || 0), +(dotted[5] || 0)) : new Date(text);
+        // Дату, яку не вдалося прочитати, не запам'ятовуємо: вона дорівнює «зараз».
+        if (isNaN(date)) return new Date();
+        time = date.getTime();
+        if (parsedDates.size > 50000) parsedDates.clear();
+        parsedDates.set(text, time);
+    }
+    return new Date(time);
 }
 
 // ===================== API =====================
 
 class ServerError extends Error {}
 
-async function api(payload, token = localStorage.getItem(STORE.token)) {
-    const response = await fetch(WEB_APP_URL, { method: 'POST', body: JSON.stringify({ ...payload, token }) });
-    const data = await response.json();
-    if (data.status !== 'success') throw new ServerError(data.message || 'unknown');
-    return data;
+async function api(payload, token = localStorage.getItem(STORE.token), timeout = API_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+        const response = await fetch(WEB_APP_URL, { method: 'POST', body: JSON.stringify({ ...payload, token }), signal: controller.signal });
+        const data = await response.json();
+        if (data.status !== 'success') throw new ServerError(data.message || 'unknown');
+        return data;
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 const ERROR_TEXT = {
@@ -300,7 +316,11 @@ function renderSecurity() {
 }
 
 function confirmForget() {
-    if (confirm('Видалити ключ доступу з цього пристрою?')) forgetDevice('');
+    const unsent = readList(STORE.queue).length;
+    const warning = unsent ? `\n\nНе надіслані операції (${unsent}) буде видалено разом із ним.` : '';
+    if (!confirm('Видалити ключ доступу з цього пристрою?' + warning)) return;
+    localStorage.removeItem(STORE.queue);
+    forgetDevice('');
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -324,12 +344,21 @@ function updateSyncButton(label) {
     $('invest-sync-label').textContent = label || 'Оновити';
 }
 
+// Відповіді сервера можуть приходити не за порядком: старіша не має затирати свіжішу.
+let syncStarted = 0;
+let syncApplied = 0;
+
 async function syncData() {
     if (!unlocked) return;
     if (!navigator.onLine) return updateSyncButton(`Офлайн (${readList(STORE.queue).length})`);
     updateSyncButton('Оновл...');
+    const ticket = ++syncStarted;
     try {
         const data = await api({ action: 'list' });
+        if (ticket < syncApplied) return;
+        syncApplied = ticket;
+        // Пояс телефона міг змінитися, поки застосунок був відкритий: дати розбираємо заново.
+        parsedDates.clear();
         state.transactions = data.transactions.map(tx => ({ ...tx, category: currentCategory(tx.category) }));
         state.balances = data.balances;
         state.budgets = data.budgets || {};
@@ -379,7 +408,6 @@ async function flushQueue() {
                     break;
                 }
                 rejected.push(item);
-                writeList(STORE.rejected, readList(STORE.rejected).concat(item));
             }
             writeList(STORE.queue, readList(STORE.queue).filter(q => q.clientId !== item.clientId));
         }
@@ -612,8 +640,7 @@ const listPages = new Map();
 
 function renderList(list, containerId, { isInbox = false, emptyText = 'Немає транзакцій.' } = {}) {
     const days = new Map();
-    [...list].sort((a, b) => parseTxDate(b.date) - parseTxDate(a.date)).forEach(tx => {
-        const date = parseTxDate(tx.date);
+    list.map(tx => ({ tx, date: parseTxDate(tx.date) })).sort((a, b) => b.date - a.date).forEach(({ tx, date }) => {
         const key = date.toDateString();
         if (!days.has(key)) days.set(key, { date, items: [], sum: 0 });
         const day = days.get(key);
@@ -1263,8 +1290,18 @@ function toggleCategory(category) {
 if (window.Chart) Object.assign(Chart.defaults, { color: '#a6abc3', borderColor: '#3a3f56' });
 
 // Один обробник для динамічних елементів: дані користувача не потрапляють у код.
+// Кнопки в розмітці описані атрибутами data-act та data-arg, а не вбудованим кодом: тоді CSP може забороняти вбудовані скрипти.
+const CLICK_ACTIONS = {
+    tab: switchTab, invest: openInvest, back: closeSubView, 'edit-balance': openBalanceModal, 'save-balance': saveNewBalance,
+    account: openAccountDetails, faceid: enableFaceId, lock: () => showAuthScreen(), forget: confirmForget,
+    'close-tx': closeTxModal, 'form-type': setFormType, split: toggleSplitMode, 'split-row': () => addSplitRow(),
+    close: id => show($(id), false)
+};
+
 document.addEventListener('click', event => {
     const target = event.target;
+    const action = target.closest('[data-act]');
+    if (action) return CLICK_ACTIONS[action.dataset.act](action.dataset.arg);
     const tx = target.closest('[data-tx]');
     if (tx) return openTxModal(tx.dataset.tx);
     if (target.closest('[data-budget]')) return openBudgetModal();

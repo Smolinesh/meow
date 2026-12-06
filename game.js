@@ -56,7 +56,9 @@ const gamePad = n => String(n).padStart(2, '0');
 const monthKey = date => `${date.getFullYear()}-${gamePad(date.getMonth() + 1)}`;
 const dayKey = date => `${monthKey(date)}-${gamePad(date.getDate())}`;
 const monthName = key => `${GAME_MONTHS[Number(key.slice(5)) - 1]} ${key.slice(0, 4)}`;
-const gameNum = value => Math.round(value).toLocaleString('uk-UA');
+// Один форматувач на всі підписи: створювати його щоразу дорого, а підписів сотні.
+const gameFormat = new Intl.NumberFormat('uk-UA');
+const gameNum = value => gameFormat.format(Math.round(value));
 const gameZl = value => `${gameNum(value)} zł`;
 const gameUsd = value => `$${gameNum(value)}`;
 const gameSum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
@@ -127,6 +129,18 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
     }).filter(tx => !GAME_SKIP.includes(tx.category));
     const expenses = all.filter(tx => tx.type === 'Expense');
     const incomes = all.filter(tx => tx.type === 'Income' && tx.category !== 'Переказ');
+    // Операції один раз розкладаємо за місяцями: далі кожен місяць бере свій шматок, а не перебирає все.
+    const groupBy = (list, field) => {
+        const groups = new Map();
+        list.forEach(item => {
+            if (!groups.has(item[field])) groups.set(item[field], []);
+            groups.get(item[field]).push(item);
+        });
+        return groups;
+    };
+    const allBy = groupBy(all, 'month');
+    const expensesBy = groupBy(expenses, 'month');
+    const incomesBy = groupBy(incomes, 'month');
     const ops = capital?.ops || [];
     const stored = new Map((capital?.awards || []).map(a => [a.id, a]));
     const totals = capital?.totals;
@@ -152,40 +166,53 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
         usd: o.amountUSD || (usdRate ? (o.amountPLN || 0) / usdRate : 0)
     }));
 
+    // Суми місяця рахуються один раз: їх питають десятки досягнень і порівнянь із попередніми місяцями.
+    const sums = new Map();
     const monthSums = key => {
-        const income = incomes.filter(tx => tx.month === key);
-        const spending = expenses.filter(tx => tx.month === key);
-        const by = field => name => gameSum(spending.filter(tx => tx[field] === name), tx => tx.amount);
-        const from = category => gameSum(income.filter(tx => tx.category === category), tx => tx.amount);
-        return {
-            parent: by('parent'), category: by('category'), from,
+        if (sums.has(key)) return sums.get(key);
+        const income = incomesBy.get(key) || [];
+        const spending = expensesBy.get(key) || [];
+        const sumOf = (list, test) => {
+            const cache = new Map();
+            return name => {
+                if (!cache.has(name)) cache.set(name, gameSum(list.filter(tx => test(tx) === name), tx => tx.amount));
+                return cache.get(name);
+            };
+        };
+        const result = {
+            parent: sumOf(spending, tx => tx.parent), category: sumOf(spending, tx => tx.category), from: sumOf(income, tx => tx.category),
             spent: gameSum(spending, tx => tx.amount),
             income: gameSum(income, tx => tx.amount),
             sources: new Set(income.filter(tx => tx.amount && tx.category !== 'Повернення').map(tx => tx.category)).size
         };
+        sums.set(key, result);
+        return result;
     };
     const history = [...new Set(all.map(tx => tx.month))].filter(key => key <= current).sort();
 
     const budgetNames = Object.keys(budgets);
-    const months = [];
-    for (let d = new Date(start); monthKey(d) <= current; d.setMonth(d.getMonth() + 1)) {
+    const contributionsBy = groupBy(contributions, 'month');
+    const buildMonth = d => {
         const key = monthKey(d);
-        const inMonth = all.filter(tx => tx.month === key);
-        const spentBy = parent => gameSum(expenses.filter(tx => tx.month === key && tx.parent === parent), tx => tx.amount);
+        const inMonth = allBy.get(key) || [];
+        const spentBy = monthSums(key).parent;
         const kept = budgetNames.filter(parent => spentBy(parent) <= budgets[parent]);
         const pending = inMonth.filter(isPending).length;
         const lastDay = dayKey(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-        const own = contributions.filter(c => c.month === key);
-        months.push({
+        const own = contributionsBy.get(key) || [];
+        return {
             key, ...monthSums(key), pending, count: inMonth.length, kept: kept.length,
             tight: kept.some(parent => spentBy(parent) > 0 && budgets[parent] - spentBy(parent) <= 20),
             invested: own.length > 0, investedUSD: gameSum(own, c => c.usd),
             previous: monthSums(monthKey(new Date(d.getFullYear(), d.getMonth() - 1, 1))),
             // Місяць підбиваємо, коли він минув, дані дійшли до його кінця і все розібрано.
             closed: key < current && horizon >= lastDay && !pending && inMonth.length > 0
-        });
-    }
-    const month = months[months.length - 1] || { key: current, spent: 0, income: 0, kept: 0, pending: 0, invested: false, investedUSD: 0, previous: monthSums('') };
+        };
+    };
+    const months = [];
+    for (let d = new Date(start); monthKey(d) <= current; d.setMonth(d.getMonth() + 1)) months.push(buildMonth(d));
+    // Початок гри може бути «з майбутнього» (на мить розходяться Київ і Польща) чи записаний криво: тоді береться порожній поточний місяць.
+    const month = months[months.length - 1] || buildMonth(new Date(now.getFullYear(), now.getMonth(), 1));
     const closed = months.filter(m => m.closed);
 
     // Записи XP: усе здобуте зберігається в аркуші Achievements, звідти історія нагород.
@@ -442,7 +469,6 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
         return { run, best };
     };
     const cushionQty = slot => known ? gameSum((capital.cushion?.items || []).filter(i => i.slot === slot), i => i.qty || 0) : null;
-    const money = { icon: 'cash', format: gameZl };
 
     // Відкладання
     const savedBest = bestOf(closed.map(m => m.income - m.spent));
@@ -697,14 +723,18 @@ function computeGame({ transactions, budgets = {}, capital, now = new Date(), pa
 
     // ---------- Тиждень ----------
     const monday = gameWeekStart(now);
+    // Спершу підсумки по днях, щоб тиждень збирався з семи днів, а не з перебору всіх операцій.
+    const dayTotals = new Map();
+    all.forEach(tx => {
+        const total = dayTotals.get(tx.day) || { rows: 0, light: 0 };
+        total.rows++;
+        if (tx.type === 'Expense' && tx.parent !== 'Житло') total.light += tx.amount;
+        dayTotals.set(tx.day, total);
+    });
     const weekOf = from => {
-        const first = dayKey(from);
-        const last = dayKey(gameAddDays(from, 6));
-        const inside = tx => tx.day >= first && tx.day <= last;
-        return {
-            first, last, rows: all.filter(inside).length,
-            light: gameSum(expenses.filter(tx => inside(tx) && tx.parent !== 'Житло'), tx => tx.amount)
-        };
+        const days = Array.from({ length: 7 }, (_, i) => dayKey(gameAddDays(from, i)));
+        const inside = days.map(day => dayTotals.get(day)).filter(Boolean);
+        return { first: days[0], last: days[6], rows: gameSum(inside, d => d.rows), light: gameSum(inside, d => d.light) };
     };
     // Орієнтир: середнє за чотири попередні тижні з записами.
     const usual = from => {

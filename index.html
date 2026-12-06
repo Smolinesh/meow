@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://script.google.com/macros/s/AKfycbyUYcXCmaaLYy6LulCMbLJDl2aVfF2qdmZITp-MoNptHnH9CvJX2ndKzib4XAOta9r6Iw/exec https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -60,12 +61,12 @@
         
         <!-- Sub-header for Details views -->
         <header id="sub-header" class="hidden safe-pt px-5 pb-4 flex justify-between items-center shrink-0 z-10 bg-sumbg border-b border-sumline">
-            <button onclick="closeSubView()" class="p-2 text-sumtext active:bg-sumsoft rounded-xl flex items-center gap-1 -ml-2">
+            <button data-act="back" class="p-2 text-sumtext active:bg-sumsoft rounded-xl flex items-center gap-1 -ml-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                 <span class="text-sm font-semibold">Назад</span>
             </button>
             <h1 class="text-lg font-bold text-sumink truncate px-2" id="sub-header-title">Деталі</h1>
-            <button id="btn-edit-balance" onclick="openBalanceModal()" class="p-2 text-sumtext active:bg-sumsoft rounded-xl hidden -mr-2">
+            <button id="btn-edit-balance" data-act="edit-balance" class="p-2 text-sumtext active:bg-sumsoft rounded-xl hidden -mr-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
             </button>
             <div id="sub-header-placeholder" class="w-9 hidden"></div>
@@ -103,21 +104,21 @@
                         <p class="text-[36px] leading-tight font-semibold tracking-tight text-white" id="balance-display">0,00 PLN</p>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="openAccountDetails('PKO')" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
+                    <button type="button" data-act="account" data-arg="PKO" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
                         <span class="shrink-0 flex" data-card="pko"></span>
                         <span class="min-w-0"><span class="block text-xs text-white/80 truncate">PKO Bank</span><span class="block text-base font-semibold leading-tight text-white truncate" id="bal-pko">0,00</span></span>
                     </button>
-                    <button type="button" onclick="openAccountDetails('Monobank')" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
+                    <button type="button" data-act="account" data-arg="Monobank" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
                         <span class="shrink-0 flex" data-card="mono"></span>
                         <span class="min-w-0"><span class="block text-xs text-white/80 truncate">Monobank</span><span class="block text-base font-semibold leading-tight text-white truncate" id="bal-mono">0,00</span></span>
                     </button>
                     </div>
                     <div id="wallets-more" class="hidden grid grid-cols-2 gap-2 mt-2">
-                    <button type="button" onclick="openAccountDetails('Готівка')" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
+                    <button type="button" data-act="account" data-arg="Готівка" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
                         <span class="shrink-0" data-icon="cash" data-color="#23854c" data-size="36"></span>
                         <span class="min-w-0"><span class="block text-xs text-white/80 truncate">Готівка</span><span class="block text-base font-semibold leading-tight text-white truncate" id="bal-cash">0,00</span></span>
                     </button>
-                    <button type="button" onclick="openAccountDetails('Скарбничка')" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
+                    <button type="button" data-act="account" data-arg="Скарбничка" class="flex items-center gap-2.5 p-2.5 min-h-[56px] min-w-0 text-left rounded-2xl bg-white/5 active:bg-white/10">
                         <span class="shrink-0" data-icon="jar" data-color="#a3760a" data-size="36"></span>
                         <span class="min-w-0"><span class="block text-xs text-white/80 truncate">Скарбничка</span><span class="block text-base font-semibold leading-tight text-white truncate" id="bal-jar">0,00</span></span>
                     </button>
@@ -174,10 +175,10 @@
             <div>
                 <h2 class="text-xs font-bold text-sumtext uppercase tracking-widest mb-3 ml-2">Цей пристрій</h2>
                 <div class="bg-sumcard p-5 rounded-[24px] space-y-3">
-                    <button id="btn-faceid" onclick="enableFaceId()" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Увімкнути Face ID</button>
+                    <button id="btn-faceid" data-act="faceid" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Увімкнути Face ID</button>
                     <p id="faceid-on" class="hidden text-sm text-sumgood text-center">✓ Face ID увімкнено</p>
-                    <button onclick="showAuthScreen()" class="w-full py-3 text-sm font-semibold text-sumink bg-sumsoft rounded-xl">Заблокувати</button>
-                    <button onclick="confirmForget()" class="w-full py-3 text-sm font-semibold text-sumbad bg-sumbad/20 rounded-xl">Забути цей пристрій</button>
+                    <button data-act="lock" class="w-full py-3 text-sm font-semibold text-sumink bg-sumsoft rounded-xl">Заблокувати</button>
+                    <button data-act="forget" class="w-full py-3 text-sm font-semibold text-sumbad bg-sumbad/20 rounded-xl">Забути цей пристрій</button>
                 </div>
             </div>
         </main>
@@ -214,18 +215,18 @@
 
         <!-- Nav -->
         <nav id="main-nav" class="safe-pb pt-2 px-1.5 flex justify-around shrink-0 bg-sumcard rounded-t-[26px] z-20 absolute bottom-0 w-full">
-            <button id="nav-overview" class="py-1.5 text-sumacc flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('overview')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg><span class="text-[11px] font-medium">Огляд</span><span id="inbox-badge" class="hidden absolute top-1 right-5 h-2 w-2 rounded-full bg-red-500"></span></button>
-            <button id="nav-analytics" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('analytics')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg><span class="text-[11px] font-medium">Стат</span></button>
+            <button id="nav-overview" class="py-1.5 text-sumacc flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="overview"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg><span class="text-[11px] font-medium">Огляд</span><span id="inbox-badge" class="hidden absolute top-1 right-5 h-2 w-2 rounded-full bg-red-500"></span></button>
+            <button id="nav-analytics" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="analytics"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg><span class="text-[11px] font-medium">Стат</span></button>
             <button id="btn-add-modal" aria-label="Нова операція" class="w-[54px] h-[54px] shrink-0 self-center bg-sumacc rounded-[20px] flex items-center justify-center shadow-md active:opacity-80"><svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" /></svg></button>
-            <button id="nav-achievements" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('achievements')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 5m10-5h3a3 3 0 01-3 5" /></svg><span class="text-[11px] font-medium">Досягнення</span><span id="news-dot" class="hidden absolute top-0 right-4 w-2.5 h-2.5 rounded-full bg-sumbad"></span></button>
-            <button id="nav-invest" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="openInvest()"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg><span class="text-[11px] font-medium">Інвестиції</span></button>
+            <button id="nav-achievements" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="achievements"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 5m10-5h3a3 3 0 01-3 5" /></svg><span class="text-[11px] font-medium">Досягнення</span><span id="news-dot" class="hidden absolute top-0 right-4 w-2.5 h-2.5 rounded-full bg-sumbad"></span></button>
+            <button id="nav-invest" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="invest"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg><span class="text-[11px] font-medium">Інвестиції</span></button>
         </nav>
         <nav id="invest-nav" class="hidden safe-pb pt-2 px-1.5 flex justify-around shrink-0 bg-sumcard rounded-t-[26px] z-20 absolute bottom-0 w-full">
-            <button id="nav-inv-capital" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('inv-capital')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" /></svg><span class="text-[11px] font-medium">Капітал</span></button>
-            <button id="nav-inv-stocks" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('inv-stocks')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg><span class="text-[11px] font-medium">Акції</span></button>
+            <button id="nav-inv-capital" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="inv-capital"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" /></svg><span class="text-[11px] font-medium">Капітал</span></button>
+            <button id="nav-inv-stocks" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="inv-stocks"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg><span class="text-[11px] font-medium">Акції</span></button>
             <button id="btn-add-invest" aria-label="Новий запис" class="w-[54px] h-[54px] shrink-0 self-center bg-sumacc rounded-[20px] flex items-center justify-center shadow-md active:opacity-80 invisible"><svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" /></svg></button>
-            <button id="nav-inv-crypto" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('inv-crypto')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span class="text-[11px] font-medium">Крипта</span></button>
-            <button id="nav-inv-cushion" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" onclick="switchTab('inv-cushion')"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg><span class="text-[11px] font-medium">Подушка</span></button>
+            <button id="nav-inv-crypto" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="inv-crypto"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span class="text-[11px] font-medium">Крипта</span></button>
+            <button id="nav-inv-cushion" class="py-1.5 text-sumtext flex flex-col items-center gap-1 w-[70px] relative" data-act="tab" data-arg="inv-cushion"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg><span class="text-[11px] font-medium">Подушка</span></button>
         </nav>
     </div>
 
@@ -233,7 +234,7 @@
         <div class="bg-sumcard rounded-t-[32px] border-t border-sumline flex flex-col sheet-max">
             <div class="p-6 pb-3 flex justify-between items-center">
                 <h2 class="text-xl font-bold text-sumink">Виписка PKO</h2>
-                <button onclick="closePkoModal()" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                <button data-act="close" data-arg="pko-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
             <div class="px-6 pb-4 space-y-4 overflow-y-auto">
                 <p class="text-xs text-sumtext">Вибери CSV-файл з iPKO. Спершу покажу, що буде додано: без твого підтвердження нічого не записується.</p>
@@ -251,7 +252,7 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center gap-3 mb-4">
                 <h2 id="asset-modal-title" class="text-xl font-bold text-sumink truncate">Актив</h2>
-                <div class="flex gap-2"><button id="btn-delete-asset" aria-label="Прибрати" class="p-2 text-sumbad bg-sumbad/20 rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button><button onclick="show($('asset-modal'), false)" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+                <div class="flex gap-2"><button id="btn-delete-asset" aria-label="Прибрати" class="p-2 text-sumbad bg-sumbad/20 rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button><button data-act="close" data-arg="asset-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
             </div>
             <div class="space-y-4">
 <div><label class="text-xs text-sumtext ml-1 block mb-1">Назва</label><input id="asset-name" maxlength="60" class="w-full bg-sumbg border border-sumline rounded-xl px-4 py-3 text-base text-sumink focus:outline-none focus:border-sumacc"></div>
@@ -267,7 +268,7 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center gap-3 mb-4">
                 <h2 id="op-title" class="text-xl font-bold text-sumink truncate">Новий запис</h2>
-                <div class="flex gap-2"><button onclick="show($('op-modal'), false)" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+                <div class="flex gap-2"><button data-act="close" data-arg="op-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
             </div>
             <div class="space-y-4">
 <div id="op-kinds" class="flex flex-wrap gap-1 bg-sumbg p-1 rounded-xl border border-sumline"></div>
@@ -298,7 +299,7 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center gap-3 mb-4">
                 <h2 id="value-title" class="text-xl font-bold text-sumink truncate">Сума</h2>
-                <div class="flex gap-2"><button onclick="show($('value-modal'), false)" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+                <div class="flex gap-2"><button data-act="close" data-arg="value-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
             </div>
             <div class="space-y-4">
 <p id="value-hint" class="text-xs text-sumtext"></p>
@@ -312,7 +313,7 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center gap-3 mb-4">
                 <h2 class="text-xl font-bold text-sumink truncate">Куди записати?</h2>
-                <div class="flex gap-2"><button onclick="show($('pick-modal'), false)" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+                <div class="flex gap-2"><button data-act="close" data-arg="pick-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
             </div>
             <div class="space-y-4">
 <button data-pick="crypto" class="w-full flex items-center justify-center gap-3 py-3 text-base font-semibold text-sumink bg-sumsoft rounded-2xl"><span data-icon="coin" data-color="#a3760a"></span>Крипта</button>
@@ -324,7 +325,7 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center gap-3 mb-4">
                 <h2 class="text-xl font-bold text-sumink truncate">Цілі</h2>
-                <div class="flex gap-2"><button onclick="show($('capset-modal'), false)" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+                <div class="flex gap-2"><button data-act="close" data-arg="capset-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
             </div>
             <div class="space-y-4">
 <p class="text-xs text-sumtext">Назва, сума в USD і (за бажанням) крайня дата. Рахуються крипта й акції разом.</p>
@@ -340,12 +341,12 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-xl font-bold text-sumink">Корекція балансу</h2>
-                <button onclick="document.getElementById('balance-modal').classList.add('hidden')" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                <button data-act="close" data-arg="balance-modal" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
             <div class="space-y-4">
                 <p class="text-xs text-sumtext">Введіть фактичний залишок. Система створить коригуючу транзакцію.</p>
                 <div><label class="text-xs text-sumtext ml-1 block mb-1">Новий баланс (PLN)</label><input type="number" id="balance-input" inputmode="decimal" class="w-full bg-sumbg border border-sumline rounded-xl px-4 py-4 text-3xl font-bold text-center text-sumink focus:outline-none focus:border-sumacc"></div>
-                <button id="btn-save-balance" onclick="saveNewBalance()" class="w-full bg-sumacc text-white font-bold py-4 rounded-xl mt-2 active:opacity-80">Зберегти</button>
+                <button id="btn-save-balance" data-act="save-balance" class="w-full bg-sumacc text-white font-bold py-4 rounded-xl mt-2 active:opacity-80">Зберегти</button>
             </div>
         </div>
     </div>
@@ -354,7 +355,7 @@
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center mb-6">
                 <h2 id="budget-title" class="text-xl font-bold text-sumink">Бюджет</h2>
-                <button onclick="document.getElementById('budget-modal').classList.add('hidden')" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                <button data-act="close" data-arg="budget-modal" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
             <div class="space-y-4">
                 <div><label class="text-xs text-sumtext ml-1 block mb-1">Ліміт на місяць (PLN)</label><input type="number" id="budget-input" inputmode="decimal" class="w-full bg-sumbg border border-sumline rounded-xl px-4 py-4 text-3xl font-bold text-center text-sumink focus:outline-none focus:border-sumacc"></div>
@@ -371,14 +372,14 @@
                 <h2 id="modal-title" class="text-2xl font-semibold tracking-tight text-sumink pl-1 truncate">Нова операція</h2>
                 <div class="flex gap-2">
                     <button id="btn-delete-tx" aria-label="Видалити" class="hidden w-11 h-11 flex items-center justify-center text-sumbad bg-sumbad/20 rounded-full"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
-                    <button onclick="closeTxModal()" aria-label="Закрити" class="w-11 h-11 flex items-center justify-center text-sumtext bg-sumcard rounded-full"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                    <button data-act="close-tx" aria-label="Закрити" class="w-11 h-11 flex items-center justify-center text-sumtext bg-sumcard rounded-full"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
                 </div>
             </div>
             <div id="tx-scroll" class="flex flex-col gap-3 px-4 pb-2 overflow-y-auto no-scrollbar">
                 <div class="flex gap-1 bg-sumsoft p-1 rounded-2xl">
-                    <button id="btn-type-expense" onclick="setFormType('Expense')" class="flex-1 py-2 text-sm font-semibold rounded-xl tx-type-btn">Витрата</button>
-                    <button id="btn-type-income" onclick="setFormType('Income')" class="flex-1 py-2 text-sm font-semibold rounded-xl tx-type-btn">Дохід</button>
-                    <button id="btn-type-transfer" onclick="setFormType('Transfer')" class="flex-1 py-2 text-sm font-semibold rounded-xl tx-type-btn">Переказ</button>
+                    <button id="btn-type-expense" data-act="form-type" data-arg="Expense" class="flex-1 py-2 text-sm font-semibold rounded-xl tx-type-btn">Витрата</button>
+                    <button id="btn-type-income" data-act="form-type" data-arg="Income" class="flex-1 py-2 text-sm font-semibold rounded-xl tx-type-btn">Дохід</button>
+                    <button id="btn-type-transfer" data-act="form-type" data-arg="Transfer" class="flex-1 py-2 text-sm font-semibold rounded-xl tx-type-btn">Переказ</button>
                 </div>
                 <label class="block bg-sumcard rounded-[22px] px-4 py-2 text-center"><span class="block text-xs text-sumtext">Сума, PLN</span><input type="number" id="form-amount" inputmode="decimal" placeholder="0" class="w-full bg-transparent text-4xl leading-tight font-semibold text-center text-sumink focus:outline-none"></label>
                 <div id="acc1-row"><p id="lbl-form-acc1" class="text-xs font-semibold text-sumtext ml-1 mb-1.5">З рахунку</p><select id="form-acc1" class="hidden"></select><div id="form-acc1-chips" class="flex flex-wrap gap-2"></div></div>
@@ -387,9 +388,9 @@
                 <input type="text" id="form-desc" aria-label="Коментар" placeholder="Коментар" style="order: 4" class="w-full bg-sumcard border border-transparent rounded-2xl px-4 py-3 text-base text-sumink focus:outline-none focus:border-sumacc">
                 <label class="flex items-center justify-between gap-3 bg-sumcard rounded-2xl px-4 py-1.5" style="order: 4"><span class="text-sm text-sumtext">Дата</span><input type="date" id="form-date" class="min-w-0 bg-transparent py-1.5 text-base text-sumink text-right focus:outline-none"></label>
                 <div class="hidden" id="split-module" style="order: 5">
-                    <button type="button" onclick="toggleSplitMode()" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-2xl">Розбити чек (Спліт)</button>
+                    <button type="button" data-act="split" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-2xl">Розбити чек (Спліт)</button>
                     <div id="split-container" class="hidden space-y-2 mt-3"></div>
-                    <button type="button" id="btn-add-split-row" onclick="addSplitRow()" class="hidden w-full py-2 text-xs font-semibold text-sumtext bg-sumcard rounded-xl mt-2">+ Додати</button>
+                    <button type="button" id="btn-add-split-row" data-act="split-row" class="hidden w-full py-2 text-xs font-semibold text-sumtext bg-sumcard rounded-xl mt-2">+ Додати</button>
                 </div>
             </div>
             <div class="px-4 pt-2 safe-pb">

@@ -16,7 +16,7 @@ Google Таблиця → Файл → Створити копію.
    Якщо Google попросить дозволи, підтверди їх сам.
 
 Нові аркуші створюються самі, коли вперше знадобляться:
-`BankImports`, `Assets`, `AssetOps`, `Snapshots`, `Achievements`, `CapitalSettings`, `Prices`.
+`BankImports`, `Assets`, `AssetOps`, `Achievements`, `CapitalSettings`, `Prices`.
 
 ## 2. Фронтенд
 Влий гілку з новою версією в `main`.
@@ -63,6 +63,13 @@ Google Таблиця → Файл → Створити копію.
 ## Суми та бюджети
 - Сума в PLN береться від Monobank. Такі рядки мають `auto` в колонці I і не вчать категорії, доки ти їх не відредагуєш.
 - Бюджети зберігаються в аркуші `Budgets`.
+
+## Безпека застосунку
+- У `index.html` є політика CSP (`<meta http-equiv="Content-Security-Policy">`): скрипти лише зі свого сайту та `cdn.jsdelivr.net`, inline-скриптів і `onclick` у розмітці немає. Кнопки в HTML мають `data-act`/`data-arg`, а дії описані в `CLICK_ACTIONS` в `app.js`.
+- У CSP жорстко прописана адреса Apps Script (`/exec`). Якщо змінюєш її в `app.js`, зміни її і в CSP, інакше всі запити будуть заблоковані.
+- Запити до Apps Script перенаправляються на `script.googleusercontent.com`, це теж дозволено в CSP.
+- `vercel.json` додає заголовки безпеки (`nosniff`, заборона вбудовування, `no-referrer`) і не кешує `sw.js`.
+- PIN захищає лише локальний вхід у застосунок; справжній захист даних це `APP_TOKEN` у Script Properties.
 
 ## Відкат
 Apps Script → Manage deployments → олівець → вибери попередню версію → Deploy.

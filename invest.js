@@ -155,7 +155,8 @@ function goalsHtml(data) {
 
 function monthsUntil(day) {
     const now = new Date();
-    return (Number(day.slice(0, 4)) - now.getFullYear()) * 12 + Number(day.slice(5, 7)) - 1 - now.getMonth();
+    const months = (Number(day.slice(0, 4)) - now.getFullYear()) * 12 + Number(day.slice(5, 7)) - 1 - now.getMonth();
+    return months < 1 && day >= invIso(now) ? 1 : months;
 }
 
 function renderTotal(body, data) {

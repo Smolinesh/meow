@@ -255,10 +255,11 @@ function submitPkoImport() {
     const correct = pkoState.correct && statementIsFresh() ? pkoState.closing.saldo : null;
     let result;
     runAction($('btn-pko-import'), async () => {
+        // Імпорт записує багато рядків і може тривати довше за звичайний запит.
         result = await api({
             action: 'pkoImport', rows: pkoState.rows, selected: [...pkoState.selected],
             autosave: pkoState.autosave, correctTo: correct
-        });
+        }, undefined, 120 * 1000);
     }, () => {
         closePkoModal();
         alert([

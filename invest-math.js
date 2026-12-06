@@ -89,6 +89,72 @@ function periodResult(data, sections, period, range, now = new Date()) {
     return { kind: 'period', value: end.value, result, percent: base > 0 ? result / base : null, partial: before ? '' : first.date };
 }
 
+// Зміна однієї монети чи паперу за період: вартість на кінець мінус вартість на початку мінус те, що докуплено (плюс продане).
+// Дивіденди — це дохід, тому з результату не віднімаються. Без запису вартості на початку повертає null.
+function assetPeriod(data, asset, period, range, now = new Date()) {
+    const today = invIso(now);
+    if (period.type === 'all') {
+        const rate = asset.value ? (asset.valueUSD || 0) / asset.value : 0;
+        if (asset.pnl === null || asset.pnl === undefined || !rate) return null;
+        const cost = (asset.cost || 0) * rate;
+        const result = asset.pnl * rate + (asset.realized || 0) * rate;
+        return { result, percent: cost > 0 ? result / cost : null };
+    }
+    const [from, to] = [invIso(range.start), invIso(range.end)];
+    const before = data.daily.filter(row => row.date < from).pop();
+    const inside = data.daily.filter(row => row.date >= from && row.date <= to);
+    const first = before || inside[0];
+    const lastRow = inside[inside.length - 1];
+    const end = to >= today && from <= today ? { date: today, value: asset.valueUSD || 0 } : lastRow && { date: lastRow.date, value: lastRow.values?.[asset.id]?.[0] ?? 0 };
+    if (!first || !end || first.date >= end.date) return null;
+    const start = first.values?.[asset.id]?.[0] ?? 0;
+    const moves = data.ops.filter(op => op.assetId === asset.id && op.date > first.date && op.date <= end.date);
+    const bought = invSum(moves.filter(op => op.kind === 'buy' || op.kind === 'start'), op => op.amountUSD);
+    const sold = invSum(moves.filter(op => op.kind === 'sell'), op => op.amountUSD);
+    const result = end.value - start - bought + sold;
+    const base = start + bought;
+    return { result, percent: base > 0 ? result / base : null };
+}
+
+// Скільки чистих грошей занесено в крипту й акції (внесено мінус виведено) за кожну операцію.
+function contributions(data, sections = INVEST_SECTIONS) {
+    return opsOf(data, sections).filter(op => op.kind === 'deposit' || isMoneyOut(op))
+        .map(op => ({ date: op.date, usd: op.kind === 'deposit' ? op.amountUSD || 0 : -(op.amountUSD || 0) }));
+}
+
+const addMonths = (day, months) => {
+    const date = new Date(day + 'T12:00:00');
+    date.setMonth(date.getMonth() + months);
+    return invIso(date);
+};
+
+// План до цілі: скільки лишилось, скільки треба відкладати, чи вистачає плану і коли буде ціль у нинішньому темпі.
+// Ріст вартості не враховується: це лише про те, що ти відкладаєш.
+function goalPlan(goal, net, flows, now = new Date()) {
+    const today = invIso(now);
+    const remaining = Math.max(0, goal.usd - net);
+    const plan = Number(goal.monthly) || 0;
+    const monthStart = today.slice(0, 8) + '01';
+    const thisMonth = invSum(flows.filter(f => f.date >= monthStart && f.date <= today), f => f.usd);
+    // Темп: чисте відкладене за останні 90 днів, але не менше місяця історії.
+    const firstDay = flows.length ? flows.map(f => f.date).sort()[0] : today;
+    const span = Math.min(90, Math.max(30, (Date.parse(today) - Date.parse(firstDay)) / 864e5));
+    const recent = invSum(flows.filter(f => f.date > invIso(new Date(now.getTime() - span * 864e5)) && f.date <= today), f => f.usd);
+    const pace = flows.length ? Math.max(0, recent / (span / 30.44)) : 0;
+    const eta = remaining > 0 && pace > 0 ? addMonths(today, Math.min(1200, Math.ceil(remaining / pace))) : '';
+    const out = { remaining, progress: goal.usd > 0 ? Math.min(1, net / goal.usd) : 0, plan, thisMonth, pace, eta, status: 'done', need: 0, gap: 0 };
+    if (remaining <= 0) return out;
+    if (!goal.deadline) return { ...out, status: 'nodate' };
+    const months = (Date.parse(goal.deadline) - Date.parse(today)) / 864e5 / 30.44;
+    if (months <= 0) return { ...out, status: 'overdue', need: remaining };
+    out.need = remaining / months;
+    if (!plan) return { ...out, status: 'noplan' };
+    const ratio = (net + plan * months) / goal.usd;
+    out.gap = Math.max(0, out.need - plan);
+    out.status = ratio >= 1.1 ? 'ahead' : ratio >= 1 ? 'on' : ratio >= 0.8 ? 'behind' : 'risk';
+    return out;
+}
+
 // Точки графіка за період: вартість (де вона записана) та вкладене.
 function chartSeries(data, sections, period, range, { assetId = '', now = new Date() } = {}) {
     const today = invIso(now);
@@ -144,4 +210,4 @@ function allocation(data, sections, day = '') {
     return parts.sort((a, b) => b.value - a.value).map(p => ({ ...p, share: total ? p.value / total : 0 }));
 }
 
-if (typeof module !== 'undefined') module.exports = { sectionOf, opsOf, investedAt, assetCostAt, periodMoney, periodResult, chartSeries, allocation };
+if (typeof module !== 'undefined') module.exports = { sectionOf, opsOf, investedAt, assetCostAt, periodMoney, periodResult, chartSeries, allocation, assetPeriod, contributions, goalPlan };

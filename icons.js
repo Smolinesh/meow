@@ -94,6 +94,49 @@ function solidTile(name, color, size = 44) {
     return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}">${iconSvg(name, '#ffffff', Math.round(size * 0.62))}</span>`;
 }
 
+// ---------- Монети ----------
+// Власні значки для головних монет, для решти й для акцій — кольорова плитка з літерами тікера.
+const COIN_ART = {
+    btc: { color: '#f7931a', art: '<path d="M9 7h4.2a2.2 2.2 0 010 4.4H9m0 0h4.8a2.3 2.3 0 010 4.6H9M9 7v9M11 5.4V7m2.6-1.6V7M11 16v1.6m2.6-1.6v1.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' },
+    eth: { color: '#627eea', art: '<path d="M12 3.5l5.4 8.7L12 15.3l-5.4-3.1z" fill="#fff"/><path d="M12 16.5l5.4-3.1L12 20.5l-5.4-7.1z" fill="#fff" fill-opacity=".72"/>' },
+    sol: { color: '#8a47e6', art: '<path d="M8 6.6h10.2l-2.3 2.7H5.7zM5.7 10.7h10.2l2.3 2.7H8zM8 14.8h10.2l-2.3 2.7H5.7z" fill="#fff"/>' }
+};
+const COIN_ALIASES = { BITCOIN: 'btc', БІТКОЇН: 'btc', БИТКОИН: 'btc', ETHEREUM: 'eth', ЕФІР: 'eth', ЭФИР: 'eth', SOLANA: 'sol', СОЛАНА: 'sol' };
+
+// Тікер монети чи паперу: з біржового коду (CURRENCY:BTCUSD) або з першого слова назви без дужок.
+function coinTicker(asset) {
+    const fromSymbol = /^CURRENCY:([A-Z]{2,6})(USD|EUR|PLN|USDT)$/.exec(asset.symbol || '');
+    const word = String(asset.name || '').replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || '?';
+    return (fromSymbol ? fromSymbol[1] : word).toUpperCase();
+}
+
+function coinKey(asset) {
+    const ticker = coinTicker(asset);
+    return COIN_ART[ticker.toLowerCase()] ? ticker.toLowerCase() : COIN_ALIASES[ticker] || '';
+}
+
+function coinColor(asset, fallback = '#6d727c') {
+    return COIN_ART[coinKey(asset)]?.color || fallback;
+}
+
+function coinTile(asset, fallbackColor, size = 42) {
+    const key = coinKey(asset);
+    const color = coinColor(asset, fallbackColor);
+    const letters = coinTicker(asset).replace(/[^A-ZА-ЯІЇЄҐ0-9]/g, '').slice(0, 4) || '?';
+    const fontSize = letters.length <= 2 ? 10.5 : letters.length === 3 ? 8.6 : 7;
+    const art = key ? COIN_ART[key].art : `<text x="12" y="${12 + fontSize * 0.36}" text-anchor="middle" font-size="${fontSize}" font-weight="700" fill="#fff" font-family="Onest, system-ui, sans-serif">${letters}</text>`;
+    return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}"><svg aria-hidden="true" width="${Math.round(size * 0.66)}" height="${Math.round(size * 0.66)}" viewBox="0 0 24 24">${art}</svg></span>`;
+}
+
+// Бос-слизень до цілі: очі дивляться на тебе, а коли ціль досягнута, лежить переможений.
+function bossArt(color, defeated = false, size = 52) {
+    const eye = defeated
+        ? '<path d="M15 24l5 5m0-5l-5 5M28 24l5 5m0-5l-5 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
+        : '<circle cx="18" cy="26" r="4.4" fill="#fff"/><circle cx="31" cy="26" r="4.4" fill="#fff"/><circle cx="19" cy="27" r="2.1" fill="#181a24"/><circle cx="32" cy="27" r="2.1" fill="#181a24"/>';
+    const mouth = defeated ? '<path d="M19 36h11" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' : '<path d="M18 35c2 2.6 11 2.6 13 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
+    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 48 48"><path d="M6 41c0-14 6-30 18-30s18 16 18 30z" fill="${color}"/><path d="M13 20c2-5 5-7 8-7.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/><path d="M15 12l-3-5 6 3zm18 0l3-5-6 3z" fill="${color}"/>${eye}${mouth}</svg>`;
+}
+
 // Темна картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
 const tintStyle = color => `background-color: #232635; background-image: linear-gradient(${color}1f, ${color}1f); border-color: ${color}55`;
 // Приглушений кольоровий блок із білим текстом. Перший колір лишається, якщо телефон не вміє color-mix.

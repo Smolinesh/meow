@@ -25,7 +25,7 @@ const STOCK_GROUPS = { etf: 'ETF і фонди', stock: 'Акції', other: 'І
 const PIE_COLORS = ['#4a63cf', '#d6701a', '#138a7a', '#8855cc', '#cf4283', '#a3760a', '#1f86b8', '#d0443a', '#8a6850', '#727780'];
 const INVESTED_COLOR = '#8b8f96';
 
-const invUi = { charts: [], statsSection: 'crypto', op: null, value: null, stale: false };
+const invUi = { charts: [], statsSection: 'crypto', subMode: 'stats', op: null, value: null, stale: false };
 
 const usdRate = () => capUi.data?.fx.rates.USD || 0;
 const plnHint = value => usdRate() ? `≈ ${money(Math.round(value * usdRate()))}` : '';
@@ -75,19 +75,19 @@ function drawLines(id, series, lines) {
     });
 }
 
-function pieHtml(id, parts) {
+function pieHtml(id, parts, colors = parts.map((p, i) => PIE_COLORS[i % PIE_COLORS.length])) {
     const rows = parts.map((part, i) => `
         <div class="flex justify-between items-center gap-3 text-sm">
-            <span class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 shrink-0 rounded-full" style="background-color: ${PIE_COLORS[i % PIE_COLORS.length]}"></span><span class="text-sumink truncate">${esc(part.name)}</span></span>
+            <span class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 shrink-0 rounded-full" style="background-color: ${colors[i]}"></span><span class="text-sumink truncate">${esc(part.name)}</span></span>
             <span class="shrink-0 text-sumtext">${usd(part.value)} · <b class="text-sumink">${percent(part.share)}</b></span>
         </div>`).join('');
     return `<div class="relative w-44 h-44 mx-auto"><canvas id="${id}"></canvas></div><div class="space-y-2">${rows}</div>`;
 }
 
-function drawPie(id, parts) {
+function drawPie(id, parts, colors = parts.map((p, i) => PIE_COLORS[i % PIE_COLORS.length])) {
     drawInvChart(id, {
         type: 'doughnut',
-        data: { labels: parts.map(p => p.name), datasets: [{ data: parts.map(p => p.value), backgroundColor: parts.map((p, i) => PIE_COLORS[i % PIE_COLORS.length]), borderWidth: 0, spacing: parts.length > 1 ? 3 : 0 }] },
+        data: { labels: parts.map(p => p.name), datasets: [{ data: parts.map(p => p.value), backgroundColor: colors, borderWidth: 0, spacing: parts.length > 1 ? 3 : 0 }] },
         options: { maintainAspectRatio: false, animation: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.label}: ${usd(ctx.parsed)}` } } } }
     });
 }
@@ -126,38 +126,88 @@ function warningsHtml(data) {
 
 // ---------- Капітал ----------
 
+const arrowOf = value => value > 0.005 ? '▲ ' : value < -0.005 ? '▼ ' : '';
+
+// Зміна за період у маленькій плашці: сума, відсоток і з якого часу.
+function changeChipHtml(result) {
+    if (result.kind === 'none') return '<p class="text-[11px] leading-tight text-sumtext max-w-[9rem]">Зміна з’явиться, коли набереться даних</p>';
+    const share = result.percent === null ? '' : ` · ${percentText(result.percent)}`;
+    const when = result.kind === 'all' ? 'за весь час' : result.partial ? `з ${dayText(result.partial).slice(0, 5)}` : 'за період';
+    return `<div class="bg-sumcard rounded-2xl px-3 py-2 text-center"><p class="text-sm font-bold whitespace-nowrap ${pnlColor(result.result)}">${arrowOf(result.result)}${usd(Math.abs(result.result))}${share}</p><p class="text-[10px] text-sumtext">${when}</p></div>`;
+}
+
 function changeHtml(result) {
     if (result.kind === 'none') {
         return `<p class="text-xs text-sumtext">Значення по днях записуються з ${dayText(result.since)}. Зміна за цей період з’явиться, коли набереться даних.</p>`;
     }
     const share = result.percent === null ? '' : ` (${percentText(result.percent)})`;
     const when = result.kind === 'all' ? 'за весь час' : result.partial ? `з ${dayText(result.partial)}` : 'за період';
-    return `<p class="text-lg font-bold ${pnlColor(result.result)}">${signedUsd(result.result)}${share}</p><p class="text-[11px] text-sumtext">${when} · поповнення не рахуються як ріст</p>`;
+    return `<p class="text-lg font-bold ${pnlColor(result.result)}">${signedUsd(result.result)}${share}</p><p class="text-[11px] text-sumtext">${when} · поповнення й виведення не рахуються як ріст</p>`;
 }
 
-function goalsHtml(data) {
-    const net = data.totals.netUSD;
-    const rows = data.settings.goals.map(goal => {
-        const share = (net || 0) / goal.usd;
-        const won = share >= 1;
-        let need = won ? 'досягнуто' : `лишилось ${usd(goal.usd - (net || 0))}`;
-        if (!won && goal.deadline) {
-            const months = monthsUntil(goal.deadline);
-            need += months < 1 ? ' · термін минув' : ` · до ${dayText(goal.deadline)} ≈ ${usd(Math.ceil((goal.usd - (net || 0)) / months))} на місяць без урахування росту`;
-        }
-        return `<div class="space-y-1">
-            <div class="flex justify-between text-sm"><span class="text-sumink font-medium">${won ? '🏆' : '🎯'} ${esc(goal.title)} · ${usd(goal.usd)}</span><span class="text-xs font-bold text-sumtext">${percent(Math.max(0, share))}</span></div>
-            ${bar(share, won ? '#2b8a50' : '#8855cc')}
-            <p class="text-[11px] text-sumtext">${need}</p>
-        </div>`;
-    }).join('');
-    return tintCard('#8855cc', `${rows}<button type="button" data-inv-action="goals" class="w-full py-2 text-xs font-semibold text-sumink bg-sumsoft rounded-xl">Змінити цілі</button>`);
+// Низька головна картка: підпис, сума і гроші зліва, зміна справа.
+function compactHero(color, label, value, result) {
+    return `<div class="p-4 rounded-[24px] text-white flex items-center justify-between gap-3" style="${heroStyle(color)}">
+        <div class="min-w-0"><p class="text-xs font-medium opacity-90">${label}</p>
+            <p class="text-[34px] leading-tight font-bold">${value === null ? '—' : usd(value)}</p>
+            <p class="text-xs opacity-90">${value === null ? '' : plnHint(value)}</p></div>
+        <div class="shrink-0">${changeChipHtml(result)}</div>
+    </div>`;
 }
 
-function monthsUntil(day) {
-    const now = new Date();
-    const months = (Number(day.slice(0, 4)) - now.getFullYear()) * 12 + Number(day.slice(5, 7)) - 1 - now.getMonth();
-    return months < 1 && day >= invIso(now) ? 1 : months;
+const PLAN_STATUS = {
+    done: ['🏆 Переможено', 'text-sumgood'], ahead: ['🚀 Випереджаєш', 'text-sumgood'], on: ['✅ За планом', 'text-sumgood'],
+    behind: ['⚠️ Відстаєш', 'text-sumwarn'], risk: ['🔥 Не встигаєш', 'text-sumbad'], overdue: ['⏰ Термін минув', 'text-sumbad'],
+    noplan: ['Постав план', 'text-sumtext'], nodate: ['Постав дату', 'text-sumtext']
+};
+const monthYear = day => `${UK_MONTHS_NOM[Number(day.slice(5, 7)) - 1].toLowerCase()} ${day.slice(0, 4)}`;
+
+function planAdvice(goal, plan) {
+    const need = usd(Math.ceil(plan.need));
+    const until = goal.deadline ? dayText(goal.deadline) : '';
+    return {
+        done: 'Ціль досягнута. Можна ставити нову.',
+        nodate: 'Постав дату цілі, і я порахую, скільки треба відкладати.',
+        overdue: `Дата минула, лишилось ${usd(plan.remaining)}. Зсунь дату або суму.`,
+        noplan: `Щоб встигнути до ${until}, треба ${need} на місяць. Постав свій план.`,
+        on: `До ${until} достатньо ${need} на місяць, твій план ${usd(plan.plan)}.`,
+        ahead: `До ${until} достатньо ${need} на місяць, а ти плануєш ${usd(plan.plan)}.`,
+        behind: `Щоб встигнути до ${until}, треба ${need} на місяць, на ${usd(Math.ceil(plan.gap))} більше за план.`,
+        risk: `Щоб встигнути до ${until}, треба ${need} на місяць, на ${usd(Math.ceil(plan.gap))} більше за план.`
+    }[plan.status];
+}
+
+// Ціль як бос: його «здоров’я» спадає, коли капітал росте. Тут же видно, чи тримаєшся плану.
+function goalCardHtml(data) {
+    const goals = data.settings.goals;
+    const net = data.totals.netUSD || 0;
+    const index = Math.max(0, goals.findIndex(g => net < g.usd));
+    const goal = goals[index === -1 ? 0 : index] || goals[goals.length - 1];
+    if (!goal) return '';
+    const plan = goalPlan(goal, net, contributions(data));
+    const [statusText, statusColor] = PLAN_STATUS[plan.status];
+    const color = index === 0 ? '#8855cc' : '#cf4283';
+    const cell = (label, value, tone = 'text-sumink') => `<div class="bg-sumbg rounded-xl px-3 py-2"><p class="text-[10px] text-sumtext">${label}</p><p class="text-sm font-bold ${tone} leading-tight">${value}</p></div>`;
+    const onPace = plan.plan > 0 && plan.thisMonth >= plan.plan;
+    return `<div data-inv-action="goals" role="button" tabindex="0" class="p-4 rounded-[20px] border space-y-3 cursor-pointer active:opacity-80" style="${tintStyle(color)}">
+        <div class="flex items-center gap-3">
+            ${bossArt(color, plan.status === 'done')}
+            <div class="min-w-0 flex-1"><p class="text-sm font-bold text-sumink truncate">${esc(goal.title)}</p>
+                <p class="text-[11px] text-sumtext">${usd(goal.usd)} · ${goal.deadline ? `до ${dayText(goal.deadline)}` : 'без дати'}</p></div>
+            <span class="shrink-0 text-xs font-bold ${statusColor}">${statusText}</span>
+        </div>
+        <div class="space-y-1">
+            <div class="flex justify-between text-[11px] text-sumtext"><span>Здоров’я боса ${Math.round((1 - plan.progress) * 100)}%</span><span>лишилось ${usd(plan.remaining)}</span></div>
+            ${bar(1 - plan.progress, '#d0443a')}
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+            ${cell('План на місяць', plan.plan > 0 ? usd(plan.plan) : '—')}
+            ${cell('Цього місяця', usd(plan.thisMonth), plan.plan > 0 ? (onPace ? 'text-sumgood' : 'text-sumink') : 'text-sumink')}
+            ${cell('Твій темп', plan.pace > 0 ? `${usd(Math.round(plan.pace))}/міс` : '—')}
+            ${cell('Ціль у такому темпі', plan.eta ? monthYear(plan.eta) : '—')}
+        </div>
+        <p class="text-[11px] text-sumtext leading-snug">${planAdvice(goal, plan)} Ріст вартості не враховано.</p>
+    </div>`;
 }
 
 function renderTotal(body, data) {
@@ -169,7 +219,7 @@ function renderTotal(body, data) {
     const used = INVEST_SECTIONS.some(name => data.sections[name].used);
     if (!used) {
         body.innerHTML = heroCard('#5154d4', `<p class="text-lg font-semibold">Тут поки порожньо</p>
-            <p class="text-[13px] leading-relaxed">Натисни «+» і запиши перше поповнення біржі чи брокера або купівлю. Подушка рахується окремо і сюди не входить.</p>`) + goalsHtml(data);
+            <p class="text-[13px] leading-relaxed">Натисни «+» і запиши перше поповнення біржі чи брокера або купівлю. Подушка рахується окремо і сюди не входить.</p>`) + goalCardHtml(data);
         return;
     }
     const sectionValue = name => past ? periodResult(data, [name], capUi.period, range).value : data.sections[name].valueUSD;
@@ -179,35 +229,21 @@ function renderTotal(body, data) {
         const ui = SECTION_UI[name];
         const value = values[name];
         const share = sum > 0 ? value / sum : 0;
-        return `<button type="button" data-inv-go="${ui.tab}" class="rounded-[20px] p-4 text-left space-y-2 text-white active:opacity-80" style="${heroStyle(ui.color)}">
-            <span class="flex justify-between items-center text-sm font-semibold"><span class="flex items-center gap-2">${iconSvg(ui.icon, '#ffffff', 22)}${ui.title}</span><span>${(share * 100).toFixed(0)}%</span></span>
-            <span class="block text-lg font-bold">${usd(value)}</span>
-            <span class="block w-full bg-white/30 rounded-full h-[6px]"><span class="block h-[6px] rounded-full bg-white" style="width: ${Math.max(0, Math.min(100, share * 100))}%"></span></span>
+        return `<button type="button" data-inv-go="${ui.tab}" class="rounded-[18px] p-3 text-left space-y-1.5 text-white active:opacity-80" style="${heroStyle(ui.color)}">
+            <span class="flex justify-between items-center text-xs font-semibold"><span class="flex items-center gap-1.5">${iconSvg(ui.icon, '#ffffff', 18)}${ui.title}</span><span>${(share * 100).toFixed(0)}%</span></span>
+            <span class="block text-base font-bold">${value === null ? '—' : usd(value)}</span>
+            <span class="block w-full bg-white/30 rounded-full h-[4px]"><span class="block h-[4px] rounded-full bg-white" style="width: ${Math.max(0, Math.min(100, share * 100))}%"></span></span>
         </button>`;
     }).join('');
-    const series = chartSeries(data, INVEST_SECTIONS, capUi.period, range);
-    const parts = allocation(data, INVEST_SECTIONS, past ? invIso(range.end) : '');
 
     body.innerHTML = [
         periodBarHtml('invest'),
-        heroCard('#5154d4', `<div class="text-center space-y-1">
-            <p class="text-sm font-medium">${past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : 'Зараз'}</p>
-            <p class="text-4xl font-bold">${total === null ? '—' : usd(total)}</p>
-            <p class="text-sm">${total === null ? '' : plnHint(total)}</p>
-            <div class="!mt-3 bg-sumcard rounded-2xl px-3 py-2">${changeHtml(result)}</div>
-            ${past && total === null ? '<p class="text-xs">За цей період значень не записано</p>' : ''}
-        </div>`),
+        compactHero('#5154d4', past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : 'Капітал зараз', total, result),
         warningsHtml(data),
+        goalCardHtml(data),
         `<div class="grid grid-cols-2 gap-3">${tiles}</div>`,
-        card(`<h2 class="text-sm font-medium text-sumink">Динаміка</h2>` + lineChartHtml('inv-line',
-            legendItem(INVESTED_COLOR, 'Вкладено', true) + INVEST_SECTIONS.map(name => legendItem(SECTION_UI[name].color, SECTION_UI[name].title)).join(''),
-            data.daily.length < 3 ? 'Вартість по днях накопичується від сьогодні, тому спершу тут буде лише кілька точок.' : '')),
-        parts.length ? card(`<h2 class="text-sm font-medium text-sumink">Портфель</h2>` + pieHtml('inv-pie', parts)) : '',
-        goalsHtml(data)
+        `<div class="grid">${actionButton('chart', '📈 Графік і склад', 'text-sumink bg-sumcard')}</div>`
     ].join('');
-    drawLines('inv-line', series, INVEST_SECTIONS.map(name => ({ label: SECTION_UI[name].title, color: SECTION_UI[name].color, data: series.values[name] }))
-        .concat({ label: 'Вкладено', color: INVESTED_COLOR, dashed: true, data: series.invested }));
-    if (parts.length) drawPie('inv-pie', parts);
 }
 
 // ---------- Крипта й акції ----------
@@ -239,30 +275,45 @@ function statsTableHtml(data, name, range) {
         <p class="text-[11px] text-center">${notes}</p>`);
 }
 
-function assetRowHtml(asset) {
-    const meta = asset.qty ? `${num(asset.qty, 8)} · сер. купівля ${money(asset.average, asset.currency)}` : 'зараз немає';
-    return `
-    <button type="button" data-asset="${esc(asset.id)}" class="w-full p-3.5 rounded-[20px] border flex justify-between items-center gap-3 text-left active:opacity-70 ${asset.qty ? '' : 'opacity-50'}" style="${tintStyle(ASSET_CLASS_UI[asset.cls].color)}">
-        <span class="flex items-center gap-3 min-w-0 flex-1">${solidTile(ASSET_CLASS_UI[asset.cls].icon, ASSET_CLASS_UI[asset.cls].color, 40)}<span class="min-w-0"><span class="block font-semibold text-sumink text-sm truncate">${esc(asset.name)}</span><span class="block text-[11px] text-sumtext truncate mt-0.5">${meta}</span></span></span>
-        <span class="text-right shrink-0"><span class="block font-bold text-sm text-sumink">${asset.valueUSD === null ? money(asset.value, asset.currency) : usd(asset.valueUSD)}</span>
-        <span class="block text-[11px] ${pnlColor(asset.pnl)}">${asset.qty ? `${signed(asset.pnl, asset.currency)}${asset.pnlPct === null ? '' : ` · ${percentText(asset.pnlPct)}`}` : ''}</span></span>
+const donutColors = (data, parts) => parts.map((part, i) => part.cls === 'free' ? '#23854c'
+    : coinColor(data.assets.find(a => a.id === part.key) || { name: part.name }, PIE_COLORS[i % PIE_COLORS.length]));
+
+// Бублик із сумою посередині, як у статистиці витрат.
+function donutHtml(id, label, value) {
+    return `<div class="relative w-56 h-56 mx-auto"><canvas id="${id}"></canvas>
+        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"><span class="text-[11px] font-semibold uppercase tracking-wider text-sumtext">${label}</span><span class="text-2xl font-bold text-sumink">${value === null ? '—' : usd(value)}</span></div></div>`;
+}
+
+function drawDonut(id, parts, colors) {
+    drawInvChart(id, {
+        type: 'doughnut',
+        data: { labels: parts.map(p => p.name), datasets: [{ data: parts.map(p => p.value), backgroundColor: colors, borderWidth: 0, spacing: parts.length > 1 ? 6 : 0 }] },
+        options: { maintainAspectRatio: false, animation: false, cutout: '75%', layout: { padding: 4 }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.label}: ${usd(ctx.parsed)}` } } } }
+    });
+}
+
+// Картка монети чи паперу: значок, назва, вартість, частка і зміна за період, як у витратах.
+function holdingCardHtml(data, part, color, change, past) {
+    const asset = data.assets.find(a => a.id === part.key) || { id: part.key, name: part.name, cls: part.cls };
+    const sub = past || !asset.qty ? ASSET_CLASS_UI[asset.cls]?.label || '' : `${num(asset.qty, 8)} · сер. ${money(asset.average, asset.currency)}`;
+    const delta = change ? ` · <span class="${pnlColor(change.result)}">${arrowOf(change.result)}${usd(Math.abs(change.result))}</span>` : '';
+    return `<button type="button" data-asset="${esc(asset.id)}" class="w-full p-3.5 rounded-[20px] border text-left active:opacity-70" style="${tintStyle(color)}">
+        <span class="flex justify-between items-center gap-3 mb-2">
+            <span class="flex items-center gap-3 min-w-0">${coinTile(asset, color, 42)}<span class="min-w-0"><span class="block font-semibold text-sumink text-sm truncate">${esc(asset.name)}</span><span class="block text-[11px] text-sumtext truncate">${sub}</span></span></span>
+            <span class="text-right shrink-0"><span class="block text-sm font-bold text-sumink">${usd(part.value)}</span><span class="block text-[11px] font-semibold text-sumtext mt-0.5">${percent(part.share)}${delta}</span></span>
+        </span>
+        ${bar(part.share, color)}
     </button>`;
 }
 
-function holdingsHtml(data, name) {
+function freeCashHtml(data, name, part, past) {
     const ui = SECTION_UI[name];
-    const assets = sectionAssets(data, name).sort((a, b) => (b.valueUSD || 0) - (a.valueUSD || 0));
-    const total = list => usd(list.reduce((sum, a) => sum + (a.valueUSD || 0), 0));
-    const groups = name === 'crypto' ? [[ui.held, assets]]
-        : Object.entries(STOCK_GROUPS).map(([cls, title]) => [title, assets.filter(a => a.cls === cls)]).filter(([, list]) => list.length);
-    const list = assets.length
-        ? groups.map(([title, own]) => heading(title, total(own)) + own.map(assetRowHtml).join('')).join('')
-        : heading(ui.held) + '<p class="text-xs text-sumtext px-1">Поки порожньо. Натисни «+».</p>';
-    const free = data.sections[name].used ? `
-        <button type="button" data-inv-action="cash" data-section="${name}" class="w-full px-3.5 py-3 rounded-[20px] border flex justify-between items-center text-sm active:opacity-70" style="${tintStyle('#23854c')}">
-            <span class="flex items-center gap-3 text-sumink font-medium">${solidTile('cash', '#23854c', 40)}${ui.free}</span><span class="text-sumink font-bold">${usd(data.sections[name].cashUSD)} <span class="text-sumtext font-normal">✎</span></span>
-        </button>` : '';
-    return list + free;
+    const value = past ? part?.value || 0 : data.sections[name].cashUSD;
+    if (past && !part) return '';
+    const inner = `<span class="flex items-center gap-3 text-sumink font-medium">${solidTile('cash', '#23854c', 40)}${ui.free}</span><span class="text-sumink font-bold">${usd(value)}${past ? '' : ' <span class="text-sumtext font-normal">✎</span>'}</span>`;
+    return past
+        ? `<div class="w-full px-3.5 py-3 rounded-[20px] border flex justify-between items-center text-sm" style="${tintStyle('#23854c')}">${inner}</div>`
+        : `<button type="button" data-inv-action="cash" data-section="${name}" class="w-full px-3.5 py-3 rounded-[20px] border flex justify-between items-center text-sm active:opacity-70" style="${tintStyle('#23854c')}">${inner}</button>`;
 }
 
 function opLabel(data, op) {
@@ -315,23 +366,49 @@ function sortedOps(data, ops) {
 }
 
 function renderSection(body, data, name) {
+    const ui = SECTION_UI[name];
     const range = periodRange(capUi.period);
-    const ops = sortedOps(data, opsOf(data, [name]).filter(op => capUi.period.type === 'all' || inRange(op.date, range)));
     const result = periodResult(data, [name], capUi.period, range);
     const past = pastRange(range);
     const value = past ? result.value : data.sections[name].valueUSD;
-    const change = data.sections[name].used ? changeHtml(result)
-        : '<p class="text-xs text-sumtext">Поки порожньо. Натисни «+» і запиши перше поповнення.</p>';
+    const label = past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : ui.title;
+    const hero = compactHero(ui.color, label, value, data.sections[name].used ? result : { kind: 'none' });
+    if (!data.sections[name].used) {
+        body.innerHTML = [periodBarHtml('invest'), hero, '<p class="text-xs text-sumtext px-1">Поки порожньо. Натисни «+» і запиши перше поповнення.</p>'].join('');
+        return;
+    }
+    const parts = allocation(data, [name], past ? invIso(range.end) : '');
+    const colors = donutColors(data, parts);
+    const cards = [];
+    let free = '';
+    parts.forEach((part, i) => {
+        if (part.cls === 'free') return void (free = freeCashHtml(data, name, part, past));
+        const asset = data.assets.find(a => a.id === part.key);
+        cards.push(holdingCardHtml(data, part, colors[i], asset ? assetPeriod(data, asset, capUi.period, range) : null, past));
+    });
+    if (!past && !free) free = freeCashHtml(data, name, null, false);
+    const count = opsOf(data, [name]).filter(op => capUi.period.type === 'all' || inRange(op.date, range)).length;
     body.innerHTML = [
         periodBarHtml('invest'),
-        heroCard(SECTION_UI[name].color, `<div class="text-center space-y-1">
-            <p class="text-sm font-medium">${past ? END_OF_PERIOD[capUi.period.type] || 'На кінець періоду' : 'Зараз'}</p>
-            <p class="text-4xl font-bold">${value === null ? '—' : usd(value)}</p>
-            <p class="text-sm">${value === null ? '' : plnHint(value)}</p>
-            <div class="!mt-3 bg-sumcard rounded-2xl px-3 py-2">${change}</div>
-        </div>`),
+        hero,
         warningsHtml(data),
-        `<div class="grid">${actionButton('stats', '📊 Статистика', 'text-white bg-sumacc', name)}</div>`,
+        `<div class="grid grid-cols-2 gap-3">${actionButton('stats', '📈 Графік і підсумки', 'text-white bg-sumacc', name)}${actionButton('history', `🕘 Історія${count ? ` · ${count}` : ''}`, 'text-sumink bg-sumcard', name)}</div>`,
+        parts.length ? card(donutHtml(`inv-donut-${name}`, ui.title, value), '!py-5') : '',
+        `<div class="space-y-2">${cards.join('')}${free}</div>`
+    ].join('');
+    if (parts.length) drawDonut(`inv-donut-${name}`, parts, colors);
+}
+
+// ---------- Історія операцій ----------
+
+const openHistory = name => openStats(name, 'history');
+
+function renderHistory(body, data, name) {
+    $('sub-header-title').textContent = `Історія · ${SECTION_UI[name].title}`;
+    const range = periodRange(capUi.period);
+    const ops = sortedOps(data, opsOf(data, [name]).filter(op => capUi.period.type === 'all' || inRange(op.date, range)));
+    body.innerHTML = [
+        periodBarHtml('invest'),
         heading('Операції', ops.length ? String(ops.length) : ''),
         ops.length ? `<div class="space-y-2">${ops.map(op => opRowHtml(data, op)).join('')}</div>`
             : `<p class="text-xs text-sumtext px-1">${capUi.period.type === 'all' ? 'Ще немає операцій.' : 'За цей період операцій немає.'}</p>`
@@ -340,17 +417,41 @@ function renderSection(body, data, name) {
 
 // ---------- Статистика розділу ----------
 
-function openStats(name) {
+function openStats(name, mode = 'stats') {
     invUi.statsSection = name;
+    invUi.subMode = mode;
     capUi.coin = '';
-    state.subView = { type: 'invstats', name, back: SECTION_UI[name].tab };
+    state.subView = { type: 'invstats', name, back: name === 'total' ? 'inv-capital' : SECTION_UI[name].tab };
     switchTab('invstats');
+}
+
+function renderCapitalChart(body, data) {
+    $('sub-header-title').textContent = 'Графік і склад';
+    const range = periodRange(capUi.period);
+    const result = periodResult(data, INVEST_SECTIONS, capUi.period, range);
+    const past = pastRange(range);
+    const series = chartSeries(data, INVEST_SECTIONS, capUi.period, range);
+    const parts = allocation(data, INVEST_SECTIONS, past ? invIso(range.end) : '');
+    const colors = donutColors(data, parts);
+    body.innerHTML = [
+        periodBarHtml('invest'),
+        card(changeHtml(result), 'text-center !space-y-1'),
+        card(`<h2 class="text-sm font-medium text-sumink">Динаміка</h2>` + lineChartHtml('inv-line',
+            legendItem(INVESTED_COLOR, 'Вкладено', true) + INVEST_SECTIONS.map(name => legendItem(SECTION_UI[name].color, SECTION_UI[name].title)).join(''),
+            data.daily.length < 3 ? 'Вартість по днях накопичується від сьогодні, тому спершу тут буде лише кілька точок.' : '')),
+        parts.length ? card(`<h2 class="text-sm font-medium text-sumink">Склад</h2>` + pieHtml('inv-pie', parts, colors)) : ''
+    ].join('');
+    drawLines('inv-line', series, INVEST_SECTIONS.map(name => ({ label: SECTION_UI[name].title, color: SECTION_UI[name].color, data: series.values[name] }))
+        .concat({ label: 'Вкладено', color: INVESTED_COLOR, dashed: true, data: series.invested }));
+    if (parts.length) drawPie('inv-pie', parts, colors);
 }
 
 function renderStats(body, data) {
     const name = invUi.statsSection;
+    if (name === 'total') return renderCapitalChart(body, data);
+    if (invUi.subMode === 'history') return renderHistory(body, data, name);
     const ui = SECTION_UI[name];
-    $('sub-header-title').textContent = `Статистика · ${ui.title}`;
+    $('sub-header-title').textContent = `Графік · ${ui.title}`;
     const range = periodRange(capUi.period);
     const assets = sectionAssets(data, name).filter(a => data.ops.some(o => o.assetId === a.id));
     if (!assets.some(a => a.id === capUi.coin)) capUi.coin = '';
@@ -363,11 +464,6 @@ function renderStats(body, data) {
     const count = kind => inPeriod.filter(op => op.kind === kind).length;
     const counts = [['deposit', 'поповнень'], ['buy', 'купівель'], ['sell', 'продажів'], ['withdraw', 'виведень']]
         .map(([kind, label]) => `${label}: ${count(kind)}`).join(' · ');
-    const parts = allocation(data, [name], pastRange(range) ? invIso(range.end) : '');
-    const groups = name === 'stocks' ? Object.entries(STOCK_GROUPS)
-        .map(([cls, title]) => [title, parts.filter(p => p.cls === cls).reduce((sum, p) => sum + p.value, 0)])
-        .filter(([, value]) => value > 0) : [];
-    const groupTotal = groups.reduce((sum, [, value]) => sum + value, 0);
 
     body.innerHTML = [
         periodBarHtml('invest'),
@@ -376,19 +472,13 @@ function renderStats(body, data) {
         card(`<h2 class="text-sm font-medium text-sumink">Ріст${coin ? ` · ${esc(coin.name)}` : ''}</h2>
             ${assets.length ? `<div class="flex flex-wrap gap-2">${chips}</div>` : ''}` +
             lineChartHtml('inv-growth', legendItem(ui.color, 'Вартість') + legendItem(INVESTED_COLOR, coin ? 'Заплачено' : 'Вкладено', true),
-                'Пунктир рахується з дат операцій. Вартість по днях накопичується від запуску.')),
-        parts.length ? card(`<h2 class="text-sm font-medium text-sumink">Частки портфеля</h2>` + pieHtml('inv-share', parts)) : '',
-        holdingsHtml(data, name),
-        pastRange(range) ? '<p class="text-[11px] text-sumtext px-1">Склад і суми в ньому показані на сьогодні.</p>' : '',
-        groups.length ? card(`<h2 class="text-sm font-medium text-sumink">Акції та фонди</h2>` + groups.map(([title, value]) => `
-            <div class="space-y-1"><div class="flex justify-between text-sm"><span class="text-sumink">${title}</span><span class="text-sumtext">${usd(value)} · <b class="text-sumink">${(value / groupTotal * 100).toFixed(0)}%</b></span></div>${bar(value / groupTotal, ui.color)}</div>`).join('')) : ''
+                'Пунктир рахується з дат операцій. Вартість по днях накопичується від запуску.'))
     ].join('');
     const key = capUi.coin || name;
     drawLines('inv-growth', series, [
         { label: 'Вартість', color: ui.color, data: series.values[key] },
         { label: coin ? 'Заплачено' : 'Вкладено', color: INVESTED_COLOR, dashed: true, data: series.invested }
     ]);
-    if (parts.length) drawPie('inv-share', parts);
 }
 
 // ---------- Подушка ----------
@@ -785,13 +875,16 @@ function deleteAsset() {
 // ---------- Цілі ----------
 
 function openGoals() {
+    const field = (label, input) => `<label class="block space-y-1"><span class="text-[11px] text-sumtext">${label}</span>${input}</label>`;
+    const style = 'w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none';
     $('set-goals').innerHTML = capUi.data.settings.goals.map(goal => `
         <div class="space-y-2 bg-sumbg rounded-xl p-3 set-goal">
-            <input value="${esc(goal.title)}" maxlength="40" class="goal-title w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none">
+            ${field('Назва', `<input value="${esc(goal.title)}" maxlength="40" class="goal-title ${style}">`)}
             <div class="grid grid-cols-2 gap-2">
-                <input type="number" inputmode="numeric" value="${goal.usd}" class="goal-usd w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none">
-                <input type="date" value="${esc(goal.deadline)}" class="goal-date w-full bg-sumcard rounded-lg px-3 py-2 text-base text-sumink focus:outline-none">
+                ${field('Сума, $', `<input type="number" inputmode="numeric" value="${goal.usd}" class="goal-usd ${style}">`)}
+                ${field('До якої дати', `<input type="date" value="${esc(goal.deadline)}" class="goal-date ${style}">`)}
             </div>
+            ${field('Скільки відкладаю на місяць, $', `<input type="number" inputmode="numeric" value="${goal.monthly || ''}" placeholder="0" class="goal-monthly ${style}">`)}
         </div>`).join('');
     show($('capset-modal'), true);
 }
@@ -800,9 +893,10 @@ function saveGoals() {
     const goals = [...document.querySelectorAll('.set-goal')].map(row => ({
         title: row.querySelector('.goal-title').value.trim(),
         usd: Number(row.querySelector('.goal-usd').value),
-        deadline: row.querySelector('.goal-date').value
+        deadline: row.querySelector('.goal-date').value,
+        monthly: Number(row.querySelector('.goal-monthly').value) || 0
     }));
-    if (goals.some(g => !g.title || !(g.usd > 0))) return alert('Кожна ціль має назву й суму.');
+    if (goals.some(g => !g.title || !(g.usd > 0) || g.monthly < 0)) return alert('Кожна ціль має назву й суму, а місячний план не може бути від’ємним.');
     if (!onlineOnly()) return;
     capAction($('btn-save-capset'), { action: 'saveCapitalSettings', settings: { goals } }, () => show($('capset-modal'), false));
 }
@@ -837,6 +931,8 @@ function onInvestClick(event) {
     if ((hit = find('[data-inv-action]'))) {
         const { invAction, section } = hit.dataset;
         if (invAction === 'stats') return openStats(section);
+        if (invAction === 'history') return openHistory(section);
+        if (invAction === 'chart') return openStats('total');
         if (invAction === 'cash') return openCash(section);
         if (invAction === 'goals') return openGoals();
         if (invAction === 'cushion-goal') return openCushionGoal();

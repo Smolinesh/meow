@@ -51,7 +51,7 @@ const SYMBOL_PATTERN = /^[A-Z0-9]{1,12}([.:\-][A-Z0-9]{1,12})?$/;
 const DEFAULT_SETTINGS = {
   levelStep: 2500,
   targetEtf: 85,
-  goals: [{ title: 'Перший бос', usd: 50000, deadline: '' }, { title: 'Фінальний бос', usd: 200000, deadline: '' }],
+  goals: [{ title: 'Перший бос', usd: 50000, deadline: '', monthly: 0 }, { title: 'Фінальний бос', usd: 200000, deadline: '', monthly: 0 }],
   ledger: ['PKO', 'Monobank', 'Готівка', 'Скарбничка'],
   sim: { salary: 5000, expenses: 0, rate: 5 },
   cushionGoal: 23000
@@ -943,7 +943,7 @@ const SETTING_RULES = {
     return v.map(function (g) {
       const deadline = g.deadline || '';
       if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new Error('invalid_date');
-      return { title: requireText_(g.title, 'name', 40), usd: requireNumber_(g.usd, 1, 1e9, 'setting'), deadline: deadline };
+      return { title: requireText_(g.title, 'name', 40), usd: requireNumber_(g.usd, 1, 1e9, 'setting'), deadline: deadline, monthly: requireNumber_(g.monthly || 0, 0, 1e7, 'setting') };
     });
   },
   ledger: function (v) {

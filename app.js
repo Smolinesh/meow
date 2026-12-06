@@ -525,7 +525,7 @@ function closeSubView() {
     shownSubView = '';
     const back = state.subView.back || 'overview';
     // З монети повертаємось у статистику розділу, а не в нікуди.
-    if (back === 'invstats') return openStats(invUi.statsSection);
+    if (back === 'invstats') return openStats(invUi.statsSection, invUi.subMode);
     switchTab(back);
 }
 

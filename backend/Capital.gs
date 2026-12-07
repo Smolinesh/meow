@@ -59,10 +59,13 @@ const DEFAULT_SETTINGS = {
 
 // ---------- Читання ----------
 
-function capitalRead_() { return ok_(capitalState_()); }
+// lazy: історію по днях не віддаємо, її окремо просить capitalHistory (екрани, яким вона потрібна).
+function capitalRead_(payload) { return ok_(capitalState_(!!(payload && payload.lazy))); }
+
+function capitalHistory_() { return ok_({ daily: readDaily_() }); }
 
 // Усе про інвестиції та подушку. Заодно оновлює сьогоднішнє значення в аркуші Daily.
-function capitalState_() {
+function capitalState_(lazy) {
   const settings = capitalSettings_();
   const assets = readAssets_();
   const ops = readOps_();
@@ -109,7 +112,7 @@ function capitalState_() {
 
   return {
     version: 2, fx: fx, settings: settings, assets: positions, ops: ops, sections: sections, cushion: cushion,
-    totals: totals, daily: readDaily_(), ledger: balances, snapshots: [], awards: readAwards_()
+    totals: totals, daily: lazy ? [] : readDaily_(), dailyLazy: !!lazy, ledger: balances, snapshots: [], awards: readAwards_()
   };
 }
 
@@ -117,7 +120,16 @@ function capitalState_() {
 function dailySnapshot() {
   fxRates_();
   warmQuotes_();
-  withLock_(function () { capitalState_(); });
+  withLock_(function () { capitalState_(true); });
+}
+
+/** Один раз запусти вручну в редакторі Apps Script: ставить щоденний знімок капіталу на вечір (23:00–24:00 за часом скрипта).
+ *  Повторний запуск не створює дублів. */
+function installDailyTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === 'dailySnapshot') ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger('dailySnapshot').timeBased().everyDays(1).atHour(23).create();
 }
 
 function tableRows_(table) {
@@ -465,12 +477,11 @@ function saveDaily_(positions, sections, cushionPLN, usdRate) {
   const day = today_();
   const row = [textCell_(day), new Date(), sections.crypto.valueUSD, sections.stocks.valueUSD, cushionPLN, usdRate, textCell_(JSON.stringify(values))];
   const sheet = tableSheet_(DAILY);
-  const rows = sheet.getDataRange().getValues();
-  for (let i = rows.length - 1; i > 0; i--) {
-    if (dayText_(rows[i][0]) === day) {
-      sheet.getRange(i + 1, 1, 1, row.length).setValues([row]);
-      return;
-    }
+  // Рядки йдуть за датами, тож сьогоднішній, якщо він є, останній: весь аркуш читати не треба.
+  const last = sheet.getLastRow();
+  if (last > 1 && dayText_(sheet.getRange(last, 1).getValue()) === day) {
+    sheet.getRange(last, 1, 1, row.length).setValues([row]);
+    return;
   }
   sheet.appendRow(row);
 }

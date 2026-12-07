@@ -89,6 +89,88 @@ function periodResult(data, sections, period, range, now = new Date()) {
     return { kind: 'period', value: end.value, result, percent: base > 0 ? result / base : null, partial: before ? '' : first.date };
 }
 
+// Покупки як «лоти» у порядку дат: з них у банці складається каміння (найстаріше внизу). Вартість лота — частка
+// поточної вартості позиції за кількістю, що лишилась від цієї покупки; продажі списують найстаріше першим.
+// Сума лотів збігається з вартістю позиції. З endDay — на кінець того дня за записаними значеннями (без запису повертає []).
+function jarLots(data, sections, endDay = '', now = new Date()) {
+    const row = endDay ? data.daily.filter(r => r.date <= endDay).pop() : null;
+    if (endDay && !row) return [];
+    const fallback = endDay || invIso(now);
+    const byTime = ops => ops.map((op, i) => [op, i]).sort((a, b) => a[0].date.localeCompare(b[0].date) || a[1] - b[1]).map(pair => pair[0]);
+    const lots = [];
+    const spend = (held, amount) => {
+        let left = amount;
+        while (left > 1e-9 && held.length) {
+            const take = Math.min(held[0].amount, left);
+            held[0].amount -= take;
+            left -= take;
+            if (held[0].amount <= 1e-9) held.shift();
+        }
+    };
+    // Лишок розподіляється так, щоб сума лотів дорівнювала вартості: ліпше трохи зсунути розміри, ніж загубити гроші.
+    const share = (held, total, key, cls) => {
+        const sum = held.reduce((acc, h) => acc + h.amount, 0);
+        if (!sum) return lots.push({ key, cls, date: fallback, value: total });
+        held.forEach(h => lots.push({ key, cls, date: h.date, value: total * h.amount / sum }));
+    };
+    data.assets.filter(a => sections.includes(a.section)).forEach(asset => {
+        const total = endDay ? row.values?.[asset.id]?.[0] ?? 0 : asset.archived ? 0 : asset.valueUSD || 0;
+        if (!(total > 0)) return;
+        const held = [];
+        byTime(data.ops.filter(op => op.assetId === asset.id && op.date <= fallback)).forEach(op => {
+            if (op.kind === 'buy' || op.kind === 'start') held.push({ date: op.date, amount: op.quantity });
+            else if (op.kind === 'sell') spend(held, op.quantity);
+        });
+        share(held, total, asset.id, asset.cls);
+    });
+    sections.forEach(name => {
+        const total = endDay ? row.values?.['@' + name] ?? 0 : data.sections[name].cashUSD || 0;
+        if (!(total > 0.005)) return;
+        const held = [];
+        let balance = 0;
+        byTime(opsOf(data, [name]).filter(op => op.date <= fallback)).forEach(op => {
+            const usd = op.amountUSD || 0;
+            const before = balance;
+            if (op.kind === 'cash') balance = usd;
+            else if (op.kind === 'deposit' || op.kind === 'sell' || (op.kind === 'income' && !op.account)) balance += usd;
+            else if (op.kind === 'withdraw' || op.kind === 'buy') balance -= usd;
+            else return;
+            if (balance > before) held.push({ date: op.date, amount: balance - before });
+            else spend(held, before - balance);
+        });
+        share(held, total, '@' + name, 'free');
+    });
+    return lots.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Що змінилось за період у кожній позиції (і у вільних грошах): вартість на кінець мінус вартість на початку.
+// Продаж не вважається втратою: виручку додаємо назад. Без запису вартості на початку, а також для «Весь час» повертає null.
+function periodMoves(data, sections, period, range, now = new Date()) {
+    if (period.type === 'all') return null;
+    const today = invIso(now);
+    const [from, to] = [invIso(range.start), invIso(range.end)];
+    const before = data.daily.filter(row => row.date < from).pop();
+    const inside = data.daily.filter(row => row.date >= from && row.date <= to);
+    const first = before || inside[0];
+    const lastRow = inside[inside.length - 1];
+    const live = to >= today && from <= today;
+    const endDate = live ? today : lastRow && lastRow.date;
+    if (!first || !endDate || first.date >= endDate) return null;
+    const moves = [];
+    data.assets.filter(a => sections.includes(a.section)).forEach(asset => {
+        const start = first.values?.[asset.id]?.[0] ?? 0;
+        const end = live ? (asset.archived ? 0 : asset.valueUSD || 0) : lastRow.values?.[asset.id]?.[0] ?? 0;
+        const sold = invSum(data.ops.filter(op => op.assetId === asset.id && op.kind === 'sell' && op.date > first.date && op.date <= endDate), op => op.amountUSD);
+        moves.push({ key: asset.id, cls: asset.cls, asset, delta: end - start + sold });
+    });
+    sections.forEach(name => {
+        const start = first.values?.['@' + name] ?? 0;
+        const end = live ? data.sections[name].cashUSD || 0 : lastRow.values?.['@' + name] ?? 0;
+        moves.push({ key: '@' + name, cls: 'free', asset: null, delta: end - start });
+    });
+    return moves;
+}
+
 // Зміна однієї монети чи паперу за період: вартість на кінець мінус вартість на початку мінус те, що докуплено (плюс продане).
 // Дивіденди — це дохід, тому з результату не віднімаються. Без запису вартості на початку повертає null.
 function assetPeriod(data, asset, period, range, now = new Date()) {
@@ -210,4 +292,4 @@ function allocation(data, sections, day = '') {
     return parts.sort((a, b) => b.value - a.value).map(p => ({ ...p, share: total ? p.value / total : 0 }));
 }
 
-if (typeof module !== 'undefined') module.exports = { sectionOf, opsOf, investedAt, assetCostAt, periodMoney, periodResult, chartSeries, allocation, assetPeriod, contributions, goalPlan };
+if (typeof module !== 'undefined') module.exports = { sectionOf, opsOf, investedAt, assetCostAt, periodMoney, periodResult, periodMoves, jarLots, chartSeries, allocation, assetPeriod, contributions, goalPlan };

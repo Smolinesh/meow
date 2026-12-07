@@ -2,7 +2,9 @@
 
 // ===================== Дані інвестицій і досягнення =====================
 
-const capUi = { data: null, state: 'loading', loadedAt: 0, saving: false, game: null, period: newPeriod('all'), assetId: null, editingAsset: null, coin: '' };
+const capUi = { data: null, state: 'loading', loadedAt: 0, saving: false, game: null, period: newPeriod('all'), assetId: null, editingAsset: null, coin: '',
+    // Історія по днях тягнеться окремо й лише коли потрібна: rows — записані дні, day — коли завантажено, stale — час оновити.
+    hist: { rows: null, day: '', state: 'idle', stale: false } };
 
 const CAPITAL_STALE_MS = 5 * 60 * 1000;
 
@@ -32,9 +34,17 @@ async function refreshCapital(force = false) {
     if (!unlocked || !navigator.onLine) return renderGame();
     if (!force && capUi.data && Date.now() - capUi.loadedAt < CAPITAL_STALE_MS) return renderGame();
     try {
-        const data = await api({ action: 'capital' });
+        // lazy: без історії по днях, вона тягнеться окремо. Старий бекенд прапорець ігнорує й віддає все одразу.
+        const data = await api({ action: 'capital', lazy: true });
         // Старий бекенд віддає капітал у попередньому вигляді.
         capUi.data = data.version === 2 ? data : null;
+        if (capUi.data?.dailyLazy) {
+            capUi.data.daily = capUi.hist.rows || [];
+            // Після змін історія могла правитися на сервері (прибрана операція), тому оновлюємо її, щойно вона знадобиться.
+            if (force) capUi.hist.stale = true;
+        } else if (capUi.data) {
+            Object.assign(capUi.hist, { rows: capUi.data.daily, day: toDateInput(new Date()), state: 'ready', stale: false });
+        }
         capUi.state = capUi.data ? 'ready' : 'old';
         capUi.loadedAt = Date.now();
     } catch (error) {
@@ -48,7 +58,37 @@ async function refreshCapital(force = false) {
 }
 
 function resetCapital() {
-    Object.assign(capUi, { data: null, state: 'loading', loadedAt: 0, game: null });
+    Object.assign(capUi, { data: null, state: 'loading', loadedAt: 0, game: null, hist: { rows: null, day: '', state: 'idle', stale: false } });
+}
+
+// Чи є вже історія по днях, потрібна екрану. Без неї екран показує «Завантажую…», а завантаження запускається саме.
+function historyReady() {
+    const data = capUi.data;
+    if (!data || !data.dailyLazy) return true;
+    const hist = capUi.hist;
+    if (hist.rows && (hist.stale || hist.day !== toDateInput(new Date()))) loadHistory();
+    else if (!hist.rows && hist.state === 'idle') loadHistory();
+    return !!hist.rows;
+}
+
+async function loadHistory() {
+    const hist = capUi.hist;
+    if (hist.state === 'loading' || !navigator.onLine) {
+        if (!navigator.onLine && !hist.rows) hist.state = 'error';
+        return;
+    }
+    hist.state = 'loading';
+    hist.stale = false;
+    try {
+        const data = await api({ action: 'capitalHistory' });
+        Object.assign(hist, { rows: data.daily || [], day: toDateInput(new Date()), state: 'ready' });
+        if (capUi.data) capUi.data.daily = hist.rows;
+    } catch (error) {
+        if (error instanceof ServerError && error.message === 'unauthorized') return handleError(error);
+        hist.state = 'error';
+        console.error(error);
+    }
+    renderInvest();
 }
 
 // Чому розділу ще немає на екрані.

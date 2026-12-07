@@ -128,15 +128,6 @@ function coinTile(asset, fallbackColor, size = 42) {
     return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}"><svg aria-hidden="true" width="${Math.round(size * 0.66)}" height="${Math.round(size * 0.66)}" viewBox="0 0 24 24">${art}</svg></span>`;
 }
 
-// Бос-слизень до цілі: очі дивляться на тебе, а коли ціль досягнута, лежить переможений.
-function bossArt(color, defeated = false, size = 52) {
-    const eye = defeated
-        ? '<path d="M15 24l5 5m0-5l-5 5M28 24l5 5m0-5l-5 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
-        : '<circle cx="18" cy="26" r="4.4" fill="#fff"/><circle cx="31" cy="26" r="4.4" fill="#fff"/><circle cx="19" cy="27" r="2.1" fill="#181a24"/><circle cx="32" cy="27" r="2.1" fill="#181a24"/>';
-    const mouth = defeated ? '<path d="M19 36h11" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' : '<path d="M18 35c2 2.6 11 2.6 13 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
-    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 48 48"><path d="M6 41c0-14 6-30 18-30s18 16 18 30z" fill="${color}"/><path d="M13 20c2-5 5-7 8-7.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/><path d="M15 12l-3-5 6 3zm18 0l3-5-6 3z" fill="${color}"/>${eye}${mouth}</svg>`;
-}
-
 // Темна картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
 const tintStyle = color => `background-color: #232635; background-image: linear-gradient(${color}1f, ${color}1f); border-color: ${color}55`;
 // Приглушений кольоровий блок із білим текстом. Перший колір лишається, якщо телефон не вміє color-mix.

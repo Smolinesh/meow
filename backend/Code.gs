@@ -131,7 +131,8 @@ function handleAction_(p) {
     case 'setBudget': return setBudget_(p);
     case 'pkoPreview': return pkoPreview_(p);
     case 'pkoImport': return pkoImport_(p);
-    case 'capital': return capitalRead_();
+    case 'capital': return capitalRead_(p);
+    case 'capitalHistory': return capitalHistory_();
     case 'saveAsset': return saveAsset_(p);
     case 'deleteAsset': return deleteAsset_(p);
     case 'addAssetOp': return addAssetOp_(p);

@@ -262,18 +262,18 @@ function jarCardHtml(m) {
             <p class="text-[13px] font-semibold text-sumink">${title}</p>
             <button type="button" data-inv-action="legend" aria-label="Що означають камінці" class="absolute right-1 top-1 w-11 h-11 flex items-center justify-center"><span class="inline-flex w-[22px] h-[22px] rounded-full items-center justify-center text-[13px] font-bold text-sumacc" style="border:1.8px solid #aaadff">i</span></button>
         </div>
-        <div class="flex items-stretch">
-            <div class="relative w-[58px] shrink-0">
+        <div class="relative">
+            <div class="mx-auto relative w-[90%]" style="aspect-ratio:${full.VBW.toFixed(0)}/${full.VBH}">
+                ${bigger.map(i => jarOutlineSvg(jarGeoOf(i), place(i))).join('')}
+                ${jarSvg(build.geo, build.placed, `Банка до ${usd(stages[stage])}`, place(stage))}
+            </div>
+            <div class="absolute left-0 top-0 bottom-0 w-[58px]">
                 <div class="absolute left-[39px] -ml-[1.5px] top-[14px] bottom-[14px] w-[3px] rounded-sm bg-sumsoft"></div>
                 <div class="absolute left-[39px] -ml-[1.5px] bottom-[14px] w-[3px] rounded-sm" style="height:calc((100% - 28px) * ${Math.min(1, net / stages[2]).toFixed(4)});background:#7479ff"></div>
                 ${[0, 1, 2].map(node).join('')}
             </div>
-            <div class="relative flex-1 min-w-0" style="aspect-ratio:${(full.VBW * 0.82).toFixed(0)}/${full.VBH}">
-                ${bigger.map(i => jarOutlineSvg(jarGeoOf(i), place(i))).join('')}
-                ${jarSvg(build.geo, build.placed, `Банка до ${usd(stages[stage])}`, place(stage))}
-                <div class="absolute right-0 bottom-[16%] flex flex-col items-start gap-1.5 text-xs text-sumink">
-                    ${legend}
-                </div>
+            <div class="absolute right-0 bottom-[12%] flex flex-col items-start gap-1.5 text-xs text-sumink">
+                ${legend}
             </div>
         </div>
         <div class="text-center">
@@ -366,24 +366,6 @@ function renderTotal(body, data) {
         planCardHtml(goal, plan),
         splitCardHtml(parts)
     ].join('');
-    hidePeriodBar(body);
-}
-
-// Смужка періоду ховається над екраном при відкритті «Капіталу». Щоб побачити її, потягни сторінку вниз.
-function hidePeriodBar(body) {
-    const view = body.parentElement;
-    if (!invUi.barPlaced && !invUi.barOpen) {
-        const bar = body.querySelector('[data-bar]');
-        if (bar) view.scrollTop = bar.offsetHeight + 12;
-        invUi.barPlaced = true;
-    }
-    if (!view.dataset.barWatch) {
-        view.dataset.barWatch = '1';
-        view.addEventListener('scroll', () => {
-            const bar = body.querySelector('[data-bar]');
-            if (bar && view.scrollTop < bar.offsetHeight / 2) invUi.barOpen = true;
-        }, { passive: true });
-    }
 }
 
 // ---------- Крипта й акції ----------

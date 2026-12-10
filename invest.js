@@ -252,7 +252,7 @@ function jarCardHtml(m) {
         const reached = net >= stages[i];
         const selected = i === stage;
         const fill = reached ? '#7479ff' : selected ? '#4a4ec2' : '#2f3347';
-        return `<button type="button" data-inv-stage="${i}" aria-label="Показати банку на ${usd(stages[i])}" class="absolute right-0 w-[58px] h-11 -mb-[22px] flex items-center justify-end gap-1.5 pr-[6px]" style="${along(stages[i] / stages[2])}">
+        return `<button type="button" data-inv-stage="${i}" aria-label="Показати банку на ${usd(stages[i])}" class="absolute right-0 w-[58px] h-11 -mb-[22px] flex items-center justify-end gap-1.5 pr-[8px]" style="${along(stages[i] / stages[2])}">
             <span class="text-xs font-semibold ${selected ? 'text-sumink' : 'text-sumtext'}">${jarShort(stages[i])}</span>
             <span class="block w-[22px] h-[22px] rounded-full box-border shrink-0" style="border:3px solid #22253a;background:${fill};${selected ? 'box-shadow:0 0 0 2px #7479ff;' : ''}"></span></button>`;
     };

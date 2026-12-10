@@ -225,15 +225,14 @@ const JAR_LEGEND_HELP = `<p class="text-sumink font-semibold">Що означа�
 
 // Головна картка: банка потрібного етапу, сума, легенда й шкала етапів.
 function jarCardHtml(m) {
-    const { stages, stage, net, lots, unit, goal, plan, result, past, moves, lit, labels } = m;
+    const { stages, stage, net, lots, unit, goal, result, past, moves, lit, labels } = m;
     const build = jarBuild(stage, lots, unit, stages, { moves, lit, labels });
     const full = jarGeoOf(2);
     const spot = i => {
         const g = jarGeoOf(i);
-        return { width: g.VBW / full.VBW * 100, top: (1 - g.VBH / full.VBH) * 100, lid: (g.nw + 12) / 2 / full.VBW * 100 };
+        return { width: g.VBW / full.VBW * 100 };
     };
     const place = i => `position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:${spot(i).width.toFixed(2)}%;height:auto`;
-    const chip = i => `<button type="button" data-inv-stage="${i}" aria-label="Показати банку на ${usd(stages[i])}" class="absolute min-h-[44px] -mt-3.5 px-1.5 text-xs font-semibold text-sumtext" style="top:${spot(i).top.toFixed(2)}%;left:calc(50% + ${(spot(i).lid + 2).toFixed(2)}%)">${jarShort(stages[i])}</button>`;
     const bigger = [1, 2].filter(i => i > stage);
 
     const done = net >= stages[stage];
@@ -247,20 +246,35 @@ function jarCardHtml(m) {
     // Пояснення підсвічування за період: показуємо, лише коли воно є на банці.
     const marks = [build.marks.lit ? 'яскраві — докинуто за період' : '', build.marks.ghosts ? 'пунктир — просіло' : ''].filter(Boolean).join(' · ');
 
+    // Вертикальна шкала етапів зліва: від 0 до головної цілі, вузли стоять на 20%, 50% і 100%. Вони ж перемикають банки.
+    const along = fraction => `bottom:calc(14px + (100% - 28px) * ${Math.min(1, Math.max(0, fraction)).toFixed(4)})`;
     const node = i => {
         const reached = net >= stages[i];
         const selected = i === stage;
         const fill = reached ? '#7479ff' : selected ? '#4a4ec2' : '#2f3347';
-        return `<button type="button" data-inv-stage="${i}" aria-label="Показати банку на ${usd(stages[i])}" class="absolute top-0 -translate-x-1/2 w-14 h-14 flex flex-col items-center gap-1" style="left:${(stages[i] / stages[2] * 100).toFixed(2)}%">
-            <span class="block w-[22px] h-[22px] rounded-full box-border" style="border:3px solid #181a24;background:${fill};${selected ? 'box-shadow:0 0 0 2px #7479ff;' : ''}"></span>
-            <span class="text-xs font-semibold ${selected ? 'text-sumink' : 'text-sumtext'}">${jarShort(stages[i])}</span></button>`;
+        return `<button type="button" data-inv-stage="${i}" aria-label="Показати банку на ${usd(stages[i])}" class="absolute right-0 w-[58px] h-11 -mb-[22px] flex items-center justify-end gap-1.5 pr-[6px]" style="${along(stages[i] / stages[2])}">
+            <span class="text-xs font-semibold ${selected ? 'text-sumink' : 'text-sumtext'}">${jarShort(stages[i])}</span>
+            <span class="block w-[22px] h-[22px] rounded-full box-border shrink-0" style="border:3px solid #22253a;background:${fill};${selected ? 'box-shadow:0 0 0 2px #7479ff;' : ''}"></span></button>`;
     };
 
-    return `<div class="bg-sumcard rounded-[22px] p-[18px] flex flex-col items-center gap-2.5">
-        <p class="self-stretch text-[13px] font-semibold text-sumink">${title}</p>
-        <div class="relative w-full max-w-[322px]" style="aspect-ratio:${full.VBW.toFixed(0)}/${full.VBH}">
-            ${bigger.map(i => jarOutlineSvg(jarGeoOf(i), place(i)) + chip(i)).join('')}
-            ${jarSvg(build.geo, build.placed, `Банка до ${usd(stages[stage])}`, place(stage))}
+    return `<div class="relative bg-sumcard rounded-[22px] p-[18px] flex flex-col gap-2.5">
+        <div class="flex items-center justify-between min-h-[22px]">
+            <p class="text-[13px] font-semibold text-sumink">${title}</p>
+            <button type="button" data-inv-action="legend" aria-label="Що означають камінці" class="absolute right-1 top-1 w-11 h-11 flex items-center justify-center"><span class="inline-flex w-[22px] h-[22px] rounded-full items-center justify-center text-[13px] font-bold text-sumacc" style="border:1.8px solid #aaadff">i</span></button>
+        </div>
+        <div class="flex items-stretch">
+            <div class="relative w-[58px] shrink-0">
+                <div class="absolute left-[39px] -ml-[1.5px] top-[14px] bottom-[14px] w-[3px] rounded-sm bg-sumsoft"></div>
+                <div class="absolute left-[39px] -ml-[1.5px] bottom-[14px] w-[3px] rounded-sm" style="height:calc((100% - 28px) * ${Math.min(1, net / stages[2]).toFixed(4)});background:#7479ff"></div>
+                ${[0, 1, 2].map(node).join('')}
+            </div>
+            <div class="relative flex-1 min-w-0" style="aspect-ratio:${(full.VBW * 0.82).toFixed(0)}/${full.VBH}">
+                ${bigger.map(i => jarOutlineSvg(jarGeoOf(i), place(i))).join('')}
+                ${jarSvg(build.geo, build.placed, `Банка до ${usd(stages[stage])}`, place(stage))}
+                <div class="absolute right-0 bottom-[16%] flex flex-col items-start gap-1.5 text-xs text-sumink">
+                    ${legend}
+                </div>
+            </div>
         </div>
         <div class="text-center">
             ${past ? `<p class="text-xs text-sumtext">${END_OF_PERIOD[capUi.period.type] || 'На кінець періоду'}</p>` : ''}
@@ -269,19 +283,7 @@ function jarCardHtml(m) {
             ${net ? `<p class="mt-0.5 text-xs text-sumtext/80">${plnHint(net)}</p>` : ''}
         </div>
         ${marks ? `<p class="text-xs text-sumtext text-center">${marks}</p>` : ''}
-        <div class="relative mt-1 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 text-xs text-sumink px-9 self-stretch">
-            ${legend}
-            <button type="button" data-inv-action="legend" aria-label="Що означають камінці" class="absolute -right-3 top-1/2 -mt-[22px] w-11 h-11 flex items-center justify-center"><span class="inline-flex w-6 h-6 rounded-full items-center justify-center text-[13px] font-bold text-sumacc" style="border:1.8px solid #aaadff">i</span></button>
-            ${invUi.legend ? `<div class="absolute z-10 left-[-8px] right-[-8px] top-full mt-1.5 bg-[#2a2d3f] border border-sumline rounded-2xl px-4 py-3.5 shadow-[0_12px_28px_rgba(0,0,0,.45)] flex flex-col gap-2 text-[13px] leading-snug text-sumtext text-left">${JAR_LEGEND_HELP}</div>` : ''}
-        </div>
-        <div class="self-stretch mt-1.5 bg-sumbg rounded-2xl px-4 pt-2.5 pb-3.5">
-            <div class="relative mx-7 h-[58px]">
-                <div class="absolute inset-x-0 top-[21px] h-[3px] rounded-sm bg-sumsoft"></div>
-                <div class="absolute left-0 top-[21px] h-[3px] rounded-sm" style="width:${Math.min(100, net / stages[2] * 100).toFixed(2)}%;background:#7479ff"></div>
-                ${[0, 1, 2].map(node).join('')}
-            </div>
-            <button type="button" data-inv-action="goals" class="mt-1.5 text-left text-[13px] text-sumink"><b>${esc(goalName(goal))} ${usd(goal.usd)}</b> <span class="text-sumtext">· ${Math.round(plan.progress * 100)}% · ${goal.deadline ? `до ${monthYear(goal.deadline)}` : 'без дати'} ›</span></button>
-        </div>
+        ${invUi.legend ? `<div class="absolute z-10 left-[18px] right-[18px] top-12 bg-[#2a2d3f] border border-sumline rounded-2xl px-4 py-3.5 shadow-[0_12px_28px_rgba(0,0,0,.45)] flex flex-col gap-2 text-[13px] leading-snug text-sumtext text-left">${JAR_LEGEND_HELP}</div>` : ''}
     </div>`;
 }
 
@@ -290,6 +292,7 @@ function planCardHtml(goal, plan) {
     const cell = (label, value, hint) => `<div class="bg-sumbg rounded-[14px] px-3 py-2.5"><p class="text-[11px] text-sumtext">${label}</p><p class="text-base font-bold text-sumink mt-0.5">${value}</p><p class="text-[11px] text-sumtext">${hint}</p></div>`;
     const eta = plan.eta ? [plan.eta.slice(0, 4), UK_MONTHS_NOM[Number(plan.eta.slice(5, 7)) - 1].toLowerCase()] : ['—', ''];
     return `<div class="bg-sumcard rounded-[22px] p-[18px]">
+        <button type="button" data-inv-action="goals" class="mb-2 text-left text-[13px] text-sumink"><b>${esc(goalName(goal))} ${usd(goal.usd)}</b> <span class="text-sumtext">· ${Math.round(plan.progress * 100)}% · ${goal.deadline ? `до ${monthYear(goal.deadline)}` : 'без дати'} ›</span></button>
         <p class="text-[19px] font-bold ${PLAN_TONE[plan.status]}">${planTitle(plan)}</p>
         <p class="mt-1.5 text-[13px] leading-snug text-sumtext">${planAdvice(goal, plan)}</p>
         <div class="mt-3.5 grid grid-cols-3 gap-2">
@@ -363,6 +366,24 @@ function renderTotal(body, data) {
         planCardHtml(goal, plan),
         splitCardHtml(parts)
     ].join('');
+    hidePeriodBar(body);
+}
+
+// Смужка періоду ховається над екраном при відкритті «Капіталу». Щоб побачити її, потягни сторінку вниз.
+function hidePeriodBar(body) {
+    const view = body.parentElement;
+    if (!invUi.barPlaced && !invUi.barOpen) {
+        const bar = body.querySelector('[data-bar]');
+        if (bar) view.scrollTop = bar.offsetHeight + 12;
+        invUi.barPlaced = true;
+    }
+    if (!view.dataset.barWatch) {
+        view.dataset.barWatch = '1';
+        view.addEventListener('scroll', () => {
+            const bar = body.querySelector('[data-bar]');
+            if (bar && view.scrollTop < bar.offsetHeight / 2) invUi.barOpen = true;
+        }, { passive: true });
+    }
 }
 
 // ---------- Крипта й акції ----------

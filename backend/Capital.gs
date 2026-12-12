@@ -112,7 +112,7 @@ function capitalState_(lazy) {
 
   return {
     version: 2, fx: fx, settings: settings, assets: positions, ops: ops, sections: sections, cushion: cushion,
-    totals: totals, daily: lazy ? [] : readDaily_(), dailyLazy: !!lazy, ledger: balances, snapshots: [], awards: readAwards_()
+    totals: totals, daily: lazy ? [] : readDaily_(), dailyLazy: !!lazy, ledger: balances, awards: readAwards_()
   };
 }
 

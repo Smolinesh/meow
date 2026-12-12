@@ -171,39 +171,6 @@ function compactHero(color, label, value, result) {
     </div>`;
 }
 
-const PLAN_TONE = { done: 'text-sumgood', ahead: 'text-sumgood', on: 'text-sumgood', behind: 'text-sumwarn', risk: 'text-sumbad', overdue: 'text-sumbad', noplan: 'text-sumtext', nodate: 'text-sumtext' };
-const monthYear = day => `${UK_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
-const longDeadline = day => `${Number(day.slice(8, 10))} ${UK_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
-
-// Заголовок картки плану: одним рядком, чи вистачає того, що відкладаєш.
-function planTitle(plan) {
-    return {
-        done: 'Ціль досягнута',
-        ahead: `Випереджаєш на ${usd(Math.round(plan.plan - plan.need))} на місяць`,
-        on: 'Йдеш за планом',
-        behind: `Відстаєш на ${usd(Math.ceil(plan.gap))} на місяць`,
-        risk: `Не встигаєш: бракує ${usd(Math.ceil(plan.gap))} на місяць`,
-        overdue: 'Термін минув',
-        noplan: 'Постав місячний план',
-        nodate: 'Постав дату цілі'
-    }[plan.status];
-}
-
-function planAdvice(goal, plan) {
-    const need = usd(Math.ceil(plan.need));
-    const until = goal.deadline ? longDeadline(goal.deadline) : '';
-    return {
-        done: 'Ціль досягнута. Можна ставити нову.',
-        nodate: 'Постав дату цілі, і я порахую, скільки треба відкладати.',
-        overdue: `Дата минула, лишилось ${usd(plan.remaining)}. Зсунь дату або суму.`,
-        noplan: `Щоб встигнути до ${until}, треба ${need} на місяць. Постав свій план.`,
-        on: `До ${until} достатньо ${need} на місяць. Твій план — ${usd(plan.plan)}.`,
-        ahead: `Щоб встигнути до ${until}, достатньо відкладати ${need} на місяць. Твій план — ${usd(plan.plan)}.`,
-        behind: `Щоб встигнути до ${until}, треба ${need} на місяць, а твій план — ${usd(plan.plan)}.`,
-        risk: `Щоб встигнути до ${until}, треба ${need} на місяць, а твій план — ${usd(plan.plan)}.`
-    }[plan.status];
-}
-
 // Ціль, до якої йдемо зараз: перша, якої ще не досягнуто, а коли всі досягнуті, остання.
 function targetGoal(data, net) {
     const goals = data.settings.goals;
@@ -287,20 +254,35 @@ function jarCardHtml(m) {
     </div>`;
 }
 
-// Картка плану: чи встигаєш до цілі, скільки відкладено цього місяця і коли буде ціль у твоєму темпі.
+const monthYear = day => `${UK_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+const longDeadline = day => `${Number(day.slice(8, 10))} ${UK_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+
+// Картка плану: скільки треба відкладати на місяць, скільки відкладено цього й минулого місяця і коли буде ціль у твоєму темпі.
 function planCardHtml(goal, plan) {
     const cell = (label, value, hint) => `<div class="bg-sumbg rounded-[14px] px-3 py-2.5"><p class="text-[11px] text-sumtext">${label}</p><p class="text-base font-bold text-sumink mt-0.5">${value}</p><p class="text-[11px] text-sumtext">${hint}</p></div>`;
     const eta = plan.eta ? [plan.eta.slice(0, 4), UK_MONTHS_NOM[Number(plan.eta.slice(5, 7)) - 1].toLowerCase()] : ['—', ''];
+    const until = goal.deadline ? longDeadline(goal.deadline) : '';
+    const need = Math.ceil(plan.need);
+    const pace = Math.round(plan.pace);
+    let head;
+    if (plan.status === 'done') head = `<p class="text-[19px] font-bold text-sumgood">Ціль досягнута</p><p class="mt-1 text-[13px] text-sumtext">Можна ставити нову.</p>`;
+    else if (plan.status === 'nodate') head = `<p class="text-[19px] font-bold text-sumink">Постав дату цілі</p><p class="mt-1 text-[13px] text-sumtext">Тоді я порахую, скільки треба відкладати.</p>`;
+    else if (plan.status === 'overdue') head = `<p class="text-[19px] font-bold text-sumbad">Термін минув</p><p class="mt-1 text-[13px] text-sumtext">Лишилось ${usd(plan.remaining)}. Зсунь дату або суму.</p>`;
+    else {
+        const enough = pace >= need;
+        const verdict = plan.pace <= 0 ? 'Темпу ще немає: відклади перший внесок.' : enough ? `У твоєму темпі (${usd(pace)}) встигаєш.` : `У твоєму темпі (${usd(pace)}) бракує ${usd(need - pace)} на місяць.`;
+        head = `<p class="text-[13px] text-sumtext">Щоб встигнути до ${until}, треба</p>
+            <p class="text-[28px] leading-tight font-bold text-sumink">${usd(need)} <span class="text-sm font-medium text-sumtext">на місяць</span></p>
+            <p class="mt-1 text-[13px] font-medium ${plan.pace <= 0 ? 'text-sumtext' : enough ? 'text-sumgood' : 'text-sumwarn'}">${verdict}</p>`;
+    }
     return `<div class="bg-sumcard rounded-[22px] p-[18px]">
-        <button type="button" data-inv-action="goals" class="mb-2 text-left text-[13px] text-sumink"><b>${esc(goalName(goal))} ${usd(goal.usd)}</b> <span class="text-sumtext">· ${Math.round(plan.progress * 100)}% · ${goal.deadline ? `до ${monthYear(goal.deadline)}` : 'без дати'} ›</span></button>
-        <p class="text-[19px] font-bold ${PLAN_TONE[plan.status]}">${planTitle(plan)}</p>
-        <p class="mt-1.5 text-[13px] leading-snug text-sumtext">${planAdvice(goal, plan)}</p>
+        ${head}
         <div class="mt-3.5 grid grid-cols-3 gap-2">
-            ${cell('Цього місяця', usd(plan.thisMonth), plan.plan > 0 ? `з ${usd(plan.plan)}` : 'план не задано')}
-            ${cell('Твій темп', plan.pace > 0 ? usd(Math.round(plan.pace)) : '—', 'на місяць')}
+            ${cell('Цього місяця', usd(plan.thisMonth), 'відкладено')}
+            ${cell('Минулого', usd(plan.prevMonth), 'відкладено')}
             ${cell('Ціль у темпі', eta[0], eta[1] || 'темпу ще немає')}
         </div>
-        <p class="mt-2.5 text-[11px] text-sumtext">Рахується лише те, що ти відкладаєш. Ріст вартості не враховано.</p>
+        <button type="button" data-inv-action="goals" class="mt-2.5 text-left text-[11px] text-sumtext">Ціль ${usd(goal.usd)} ${goal.deadline ? `до ${monthYear(goal.deadline)}` : 'без дати'} · змінити ›<br>Ріст вартості не враховано: лише те, що ти відкладаєш.</button>
     </div>`;
 }
 

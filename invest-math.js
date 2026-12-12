@@ -218,13 +218,15 @@ function goalPlan(goal, net, flows, now = new Date()) {
     const plan = Number(goal.monthly) || 0;
     const monthStart = today.slice(0, 8) + '01';
     const thisMonth = invSum(flows.filter(f => f.date >= monthStart && f.date <= today), f => f.usd);
+    const prevStart = invIso(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1, 12));
+    const prevMonth = invSum(flows.filter(f => f.date >= prevStart && f.date < monthStart), f => f.usd);
     // Темп: чисте відкладене за останні 90 днів, але не менше місяця історії.
     const firstDay = flows.length ? flows.map(f => f.date).sort()[0] : today;
     const span = Math.min(90, Math.max(30, (Date.parse(today) - Date.parse(firstDay)) / 864e5));
     const recent = invSum(flows.filter(f => f.date > invIso(new Date(now.getTime() - span * 864e5)) && f.date <= today), f => f.usd);
     const pace = flows.length ? Math.max(0, recent / (span / 30.44)) : 0;
     const eta = remaining > 0 && pace > 0 ? addMonths(today, Math.min(1200, Math.ceil(remaining / pace))) : '';
-    const out = { remaining, progress: goal.usd > 0 ? Math.min(1, net / goal.usd) : 0, plan, thisMonth, pace, eta, status: 'done', need: 0, gap: 0 };
+    const out = { remaining, progress: goal.usd > 0 ? Math.min(1, net / goal.usd) : 0, plan, thisMonth, prevMonth, pace, eta, status: 'done', need: 0, gap: 0 };
     if (remaining <= 0) return out;
     if (!goal.deadline) return { ...out, status: 'nodate' };
     const months = (Date.parse(goal.deadline) - Date.parse(today)) / 864e5 / 30.44;

@@ -157,6 +157,7 @@ function readAll_() {
   const balances = {};
   ACCOUNTS.forEach(function (name) { balances[name] = 0; });
   let total = 0;
+  const timeZone = Session.getScriptTimeZone();
 
   const transactions = rows.map(function (row) {
     const type = row[2];
@@ -180,7 +181,7 @@ function readAll_() {
     const isDate = row[1] instanceof Date;
     return {
       id: String(row[0]),
-      date: isDate ? Utilities.formatDate(row[1], Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss") : String(row[1]),
+      date: isDate ? Utilities.formatDate(row[1], timeZone, "yyyy-MM-dd'T'HH:mm:ss") : String(row[1]),
       type: type, amount: amount, accountFrom: from, accountTo: to,
       category: normalizeCategory_(row[6]), description: String(row[7]),
       time: sheetDate_(row[1]).getTime() || 0
@@ -238,7 +239,7 @@ function setBudget_(p) {
 function addMonobank_(p) {
   const data = p.type === 'StatementItem' && p.data;
   const item = data && data.statementItem;
-  if (!item || !item.id || !isFinite(item.amount) || !isFinite(item.time)) throw new Error('invalid_webhook');
+  if (!item || !item.id || !Number.isFinite(item.amount) || !Number.isFinite(item.time)) throw new Error('invalid_webhook');
 
   // Рух по банці дублює операцію з картки, тому записуємо тільки сторону картки.
   if (isJarAccount_(data.account)) return ok_({ skipped: 'jar' });
@@ -448,15 +449,19 @@ function categorizeMany_(p) {
   const wanted = {};
   p.ids.forEach(function (id) { wanted[String(id)] = true; });
   const sheet = txSheet_();
-  let changed = 0;
+  // Категорія та сама для всіх, тож міняємо два діапазони одним записом, а не по рядку.
+  const categoryCells = [];
+  const markCells = [];
   sheet.getDataRange().getValues().forEach(function (row, index) {
     if (!index || !wanted[String(row[0])] || row[2] !== type) return;
     if (row[4] === INVEST_ACCOUNT || row[5] === INVEST_ACCOUNT) return;
-    sheet.getRange(index + 1, 7, 1, 1).setValues([[safeCell_(category)]]);
+    categoryCells.push('G' + (index + 1));
     // Категорію підтвердив ти, тож рядок може вчити наступні. Суму від банку це не змінює.
-    if (row[8] === AUTO_MARK) sheet.getRange(index + 1, 9, 1, 1).setValues([['']]);
-    changed++;
+    if (row[8] === AUTO_MARK) markCells.push('I' + (index + 1));
   });
+  if (categoryCells.length) sheet.getRangeList(categoryCells).setValue(safeCell_(category));
+  if (markCells.length) sheet.getRangeList(markCells).setValue('');
+  const changed = categoryCells.length;
   return ok_({ changed: changed });
 }
 
@@ -491,7 +496,8 @@ function sheetDate_(value) {
 
 function appendOnce_(row) {
   const sheet = txSheet_();
-  const exists = sheet.getDataRange().getValues().some(function (r) { return String(r[0]) === row[0]; });
+  const last = sheet.getLastRow();
+  const exists = last > 0 && sheet.getRange(1, 1, last, 1).getValues().some(function (r) { return String(r[0]) === String(row[0]); });
   if (!exists) sheet.appendRow(row.map(safeCell_));
   return ok_({ id: row[0], duplicate: exists });
 }

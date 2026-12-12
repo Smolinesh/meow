@@ -1144,12 +1144,40 @@ function toggleSplitMode() {
     if (form.splitting && !$('split-container').children.length) { addSplitRow(); addSplitRow(); }
 }
 
+// Остання частина сама бере решту: сума чеку мінус те, що вже вписано вище. Якщо вписати своє значення, авто вимикається.
+function refreshSplitRest() {
+    const rows = [...$('split-container').children];
+    const last = rows[rows.length - 1];
+    if (!last || last.dataset.auto !== '1') return;
+    const filled = rows.slice(0, -1).reduce((sum, row) => sum + (parseFloat(row.querySelector('.split-amount').value) || 0), 0);
+    const rest = round2(Number(form.editing?.amount || 0) - filled);
+    const input = last.querySelector('.split-amount');
+    input.value = filled > 0 && rest > 0 ? String(rest) : '';
+    input.classList.toggle('text-sumacc', input.value !== '');
+}
+
 function addSplitRow() {
+    const container = $('split-container');
+    const before = container.lastElementChild;
+    if (before) before.dataset.auto = '';
     const row = document.createElement('div');
     row.className = 'flex gap-2 items-center bg-sumsoft p-2 rounded-xl border border-sumline';
-    row.innerHTML = `<input type="number" inputmode="decimal" placeholder="Сума" class="w-24 bg-sumbg rounded-lg border border-sumline px-3 py-2 text-sm text-sumink font-bold split-amount focus:outline-none focus:border-sumacc"><select class="flex-1 bg-sumbg rounded-lg border border-sumline px-2 py-2 text-xs font-semibold text-sumink split-cat appearance-none focus:outline-none">${splitCategoryOptions()}</select><button type="button" class="text-sumbad font-black px-3">✕</button>`;
-    row.querySelector('button').onclick = () => row.remove();
-    $('split-container').appendChild(row);
+    row.dataset.auto = '1';
+    row.innerHTML = `<input type="number" inputmode="decimal" placeholder="Сума" class="w-24 bg-sumbg rounded-lg border border-sumline px-3 py-2 text-sm text-sumink font-bold split-amount focus:outline-none focus:border-sumacc"><select class="flex-1 bg-sumbg rounded-lg border border-sumline px-2 py-2 text-xs font-semibold text-sumink split-cat appearance-none focus:outline-none">${splitCategoryOptions()}</select><button type="button" aria-label="Прибрати частину" class="text-sumbad font-black px-3">✕</button>`;
+    const amount = row.querySelector('.split-amount');
+    amount.addEventListener('input', () => {
+        // Своє значення в останньому полі вимикає авто; порожнє поле вмикає його знову.
+        if (row === container.lastElementChild) { row.dataset.auto = amount.value === '' ? '1' : ''; amount.classList.remove('text-sumacc'); }
+        refreshSplitRest();
+    });
+    row.querySelector('button').onclick = () => {
+        const wasLast = row === container.lastElementChild;
+        row.remove();
+        if (wasLast && container.lastElementChild) container.lastElementChild.dataset.auto = '1';
+        refreshSplitRest();
+    };
+    container.appendChild(row);
+    refreshSplitRest();
 }
 
 function formDate() {

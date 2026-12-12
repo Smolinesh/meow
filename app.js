@@ -26,7 +26,7 @@ const EXPENSE_TREE = {
     'Їжа': { icon: 'apple', color: '#cf6a14', subs: { 'Магазини': 'cart', 'Ресторани': 'burger' } },
     'Транспорт': { icon: 'bus', color: '#138a7a', subs: { 'Громадський': 'bus', 'Таксі': 'taxi' } },
     'Житло': { icon: 'house', color: '#4a63cf', subs: { 'Оренда': 'key', 'Побут': 'spray' } },
-    'Підписки': { icon: 'phone', color: '#cf4283', subs: {} },
+    'Підписки': { icon: 'phone', color: '#cf4283', subs: { 'Зв\'язок': 'phone' } },
     'Розваги': { icon: 'ticket', color: '#8855cc', subs: { 'Ігри': 'gamepad', 'Події': 'film' } },
     'Догляд': { icon: 'scissors', color: '#1f86b8', subs: { 'Косметика': 'bottle', 'Салон': 'comb' } },
     'Здоров\'я': { icon: 'heart', color: '#d0443a', subs: { 'Аптека': 'pill', 'Лікарі': 'medic' } },
@@ -597,55 +597,109 @@ function recapDismissed(key) {
     try { return localStorage.getItem(STORE.recap) === key; } catch { return false; }
 }
 
-function recapInvestHtml(range) {
+// Дані підсумку минулого місяця: витрати, 50/30/20, інвестиції. null, якщо витрат не було.
+function monthRecapData(now = new Date()) {
+    const range = periodRange({ ...newPeriod('month'), offset: -1 }, now);
+    const beforeRange = periodRange({ ...newPeriod('month'), offset: -2 }, now);
+    const recap = recapSpending({
+        spent: statsInPeriod(range, 'Expense'),
+        prevSpent: statsInPeriod(beforeRange, 'Expense'),
+        income: statsInPeriod(range, 'Income'),
+        days: range.end.getDate()
+    }, category => splitCategory(category)[0]);
+    if (recap.total <= 0) return null;
+    return {
+        ...recap, range, key: isoDay(range.start).slice(0, 7),
+        month: UK_MONTHS_NOM[range.start.getMonth()].toLowerCase(),
+        beforeMonth: UK_MONTHS[beforeRange.start.getMonth()],
+        beforeName: UK_MONTHS_NOM[beforeRange.start.getMonth()],
+        invest: recapInvestData(range)
+    };
+}
+
+function recapInvestData(range) {
     const data = capUi.data;
-    if (!data?.settings?.goals?.length) return '';
+    if (!data?.settings?.goals?.length) return null;
     const flows = contributions(data);
     const net = data.totals.netUSD || 0;
     const goal = targetGoal(data, net);
-    const need = goal ? goalPlan(goal, net, flows).need : 0;
+    const need = goal ? Math.round(goalPlan(goal, net, flows).need) : 0;
     const money = recapInvested(flows, isoDay(range.start), isoDay(range.end), need);
+    const before = recapInvested(flows, isoDay(periodRange({ ...newPeriod('month'), offset: -2 }).start), isoDay(periodRange({ ...newPeriod('month'), offset: -2 }).end));
     const growth = data.daily?.length ? periodResult(data, INVEST_SECTIONS, { ...newPeriod('month'), offset: -1 }, range) : null;
-    if (money.usd === 0 && !growth?.result) return '';
-    const mark = money.met === null ? '' : money.met ? ' <span class="text-sumgood">✓</span>' : '';
-    const needText = need > 0 ? ` · треба ≈${usd(Math.round(need))} на місяць` : '';
-    const grown = growth && growth.kind === 'period' ? ` · вартість <span class="${pnlColor(growth.result)}">${signedUsd(growth.result)}</span>` : '';
-    return `<span class="text-xs text-sumtext">Відкладено в інвестиції <b class="text-sumink">${usd(money.usd)}</b>${mark}${needText}${grown}</span>`;
+    return { ...money, before: before.usd, growth: growth && growth.kind === 'period' ? growth.result : null };
 }
+
+const recapWhole = value => fmtNumber(value).replace(/,\d\d$/, '');
+const recapPercent = share => `${Math.round(share * 100)}%`;
 
 function renderMonthRecap() {
     const box = $('recap-card');
-    const now = new Date();
-    const range = periodRange({ ...newPeriod('month'), offset: -1 }, now);
-    const key = isoDay(range.start).slice(0, 7);
-    const spent = statsInPeriod(range, 'Expense');
-    const recap = recapSpending({
-        spent,
-        prevSpent: statsInPeriod(periodRange({ ...newPeriod('month'), offset: -2 }, now), 'Expense'),
-        income: statsInPeriod(range, 'Income')
-    }, category => splitCategory(category)[0]);
-    const visible = now.getDate() <= RECAP_DAYS && recap.total > 0 && !recapDismissed(key);
+    const recap = monthRecapData();
+    const visible = Boolean(recap) && new Date().getDate() <= RECAP_DAYS && !recapDismissed(recap.key);
     show(box, visible);
     if (!visible) return;
-    const month = UK_MONTHS_NOM[range.start.getMonth()].toLowerCase();
-    const beforeMonth = UK_MONTHS[periodRange({ ...newPeriod('month'), offset: -2 }, now).start.getMonth()];
-    const whole = value => fmtNumber(value).replace(/,\d\d$/, '');
-    const compare = recap.change === null ? '' : `<span class="${recapTone(recap.change)}">${recapPct(recap.change)}</span> проти ${beforeMonth}`;
-    const color = name => (EXPENSE_TREE[name] || EXPENSE_TREE['Інше']).color;
-    const top = recap.categories.map(item => `<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: ${color(item.name)}"></span>${esc(item.name)} ${whole(item.value)}${item.change === null ? '' : ` <span class="${recapTone(item.change)}">${recapPct(item.change)}</span>`}</span>`).join('');
-    const left = recap.earned > 0 ? `<span class="text-xs text-sumtext">Дохід ${whole(recap.earned)} · лишилось <b class="${recap.left >= 0 ? 'text-sumgood' : 'text-sumbad'}">${recap.left >= 0 ? '+' : '−'}${whole(Math.abs(recap.left))}</b></span>` : '';
-    box.dataset.key = key;
+    const cell = (label, value, tone = 'text-sumink') => `<span class="flex flex-col gap-0.5 min-w-0"><span class="text-xs text-sumtext truncate">${label}</span><span class="text-base font-bold ${tone} truncate">${value}</span></span>`;
+    const cells = [
+        recap.rate !== null ? cell('Заощаджено', recapPercent(recap.rate), recap.rate >= 0.2 ? 'text-sumgood' : 'text-sumink') : '',
+        cell('Фіксоване', recapPercent(recap.fixedShare)),
+        recap.invest ? cell('Інвестовано', `${usd(recap.invest.usd)}${recap.invest.met ? ' <span class="text-sumgood">✓</span>' : ''}`) : ''
+    ].filter(Boolean);
+    box.dataset.key = recap.key;
     box.innerHTML = `
-        <button type="button" id="recap-open" class="w-full flex flex-col gap-2 text-left bg-sumcard rounded-[20px] px-4 py-3 pr-12 active:bg-sumsoft">
-            <span class="flex justify-between items-baseline gap-2 text-sm font-semibold text-sumink"><span>Підсумок: ${month}</span><span class="text-base font-bold">${fmt(recap.total)}</span></span>
-            ${compare ? `<span class="text-xs text-sumtext -mt-1">Витрати ${compare}</span>` : ''}
-            <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-sumtext">${top}</span>
-            ${left}${recapInvestHtml(range)}
+        <button type="button" id="recap-open" class="w-full flex flex-col gap-3 text-left bg-sumcard rounded-[20px] px-4 py-3.5 active:bg-sumsoft">
+            <span class="flex flex-col gap-0.5 pr-9"><span class="flex justify-between items-baseline gap-2 text-sm font-semibold text-sumink"><span>Підсумок: ${recap.month}</span><span class="text-base font-bold">${fmt(recap.total)}</span></span>
+            ${recap.change === null ? '' : `<span class="text-xs text-sumtext"><span class="font-semibold ${recapTone(recap.change)}">${recapPct(recap.change)}</span> проти ${recap.beforeMonth}</span>`}</span>
+            <span class="grid gap-2 border-t border-sumline pt-3" style="grid-template-columns: repeat(${cells.length}, minmax(0, 1fr))">${cells.join('')}</span>
+            <span class="text-xs font-semibold text-sumacc">Усі показники ›</span>
         </button>
         <button type="button" id="recap-close" aria-label="Закрити підсумок" class="absolute right-1 top-1 w-11 h-11 flex items-center justify-center text-sumtext rounded-xl active:bg-sumsoft"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>`;
 }
 
+// Повний підсумок: шість блоків, кожен показується, лише якщо для нього є дані.
+function recapSheetHtml(recap) {
+    const card = (label, body) => `<div class="bg-sumbg rounded-[20px] p-4 flex flex-col gap-3"><p class="text-[13px] text-sumtext">${label}</p>${body}</div>`;
+    const track = (share, color, mark = null) => `<span class="relative block h-2 rounded bg-sumsoft"><span class="absolute left-0 top-0 bottom-0 rounded" style="width:${Math.max(0, Math.min(100, share * 100)).toFixed(1)}%;background:${color}"></span>${mark === null ? '' : `<span class="absolute -top-[3px] w-0.5 h-3.5 bg-sumink opacity-70" style="left:${mark * 100}%"></span>`}</span>`;
+    const dot = color => `<span class="block w-[9px] h-[9px] rounded-full shrink-0" style="background:${color}"></span>`;
+    const color = name => (EXPENSE_TREE[name] || EXPENSE_TREE['Інше']).color;
+    const parts = [];
+    const previous = recap.before > 0 ? `<span class="text-sm font-semibold ${recapTone(recap.change)}">${recapPct(recap.change)} проти ${recap.beforeMonth}</span>` : '';
+    parts.push(card('Витрати', `<div class="flex justify-between items-baseline gap-2"><span class="text-[28px] leading-none font-bold text-sumink whitespace-nowrap">${recapWhole(recap.total)} <span class="text-base text-sumtext font-semibold">PLN</span></span>${previous}</div>
+        ${recap.before > 0 ? `<div class="flex flex-col gap-2">
+            <span class="flex flex-col gap-1"><span class="flex justify-between text-xs text-sumtext"><span>${recap.beforeName}</span><span>${recapWhole(recap.before)}</span></span>${track(1, '#4a4f68')}</span>
+            <span class="flex flex-col gap-1"><span class="flex justify-between text-xs text-sumtext"><span>${UK_MONTHS_NOM[recap.range.start.getMonth()]}</span><span>${recapWhole(recap.total)}</span></span>${track(recap.total / recap.before, '#7479ff')}</span></div>` : ''}`));
+    if (recap.rate !== null) {
+        const toInvest = recap.invest && recap.saved > 0 ? Math.min(1, recap.invest.usd * usdRate() / recap.saved) : null;
+        parts.push(card('Норма заощаджень', `<div class="flex justify-between items-baseline gap-2"><span class="text-[30px] leading-none font-bold ${recap.rate >= 0.2 ? 'text-sumgood' : 'text-sumink'}">${recapPercent(recap.rate)}</span><span class="text-xs text-sumtext text-right">дохід ${recapWhole(recap.earned)} · лишилось ${recap.saved < 0 ? '−' : ''}${recapWhole(Math.abs(recap.saved))}</span></div>
+            ${track(Math.max(0, recap.rate), '#4fd1b0', 0.2)}
+            <p class="text-xs leading-relaxed text-sumtext">Риска: 20%, мінімум, до якого радять прагнути.${toInvest !== null && usdRate() ? ` З лишку в інвестиції пішло ${usd(recap.invest.usd)} (${recapPercent(toInvest)}).` : ''}</p>`));
+        const row = (name, share, value, mark, tint) => `<span class="flex flex-col gap-1.5"><span class="flex justify-between items-baseline gap-2 text-sm"><span class="font-semibold text-sumink">${name}</span><span class="text-sumink"><b>${recapPercent(share)}</b> <span class="text-xs text-sumtext">· ${recapWhole(value)} · орієнтир ${mark * 100}%</span></span></span>${track(Math.max(0, share), tint, mark)}</span>`;
+        parts.push(card('Правило 50 / 30 / 20', `${row('Потреби', recap.needsShare, recap.needs, 0.5, '#8aa2ff')}${row('Бажання', recap.wantsShare, recap.wants, 0.3, '#f9a949')}${row('Заощадження', recap.rate, recap.saved, 0.2, '#4fd1b0')}
+            <p class="text-xs leading-relaxed text-sumtext">Потреби: житло, продукти з магазинів, проїзний, зв'язок. Решта витрат: бажання.</p>`));
+    }
+    parts.push(card('Фіксоване і змінне', `<span class="flex h-2.5 rounded-[5px] overflow-hidden gap-0.5"><span style="width:${(recap.fixedShare * 100).toFixed(1)}%;background:#aaadff"></span><span style="width:${((1 - recap.fixedShare) * 100).toFixed(1)}%;background:#f9a949"></span></span>
+        <span class="flex justify-between text-sm text-sumink"><span class="flex items-center gap-2">${dot('#aaadff')}Фіксоване <b>${recapWhole(recap.fixed)}</b></span><span class="flex items-center gap-2">${dot('#f9a949')}Змінне <b>${recapWhole(recap.variable)}</b></span></span>
+        <p class="text-xs leading-relaxed text-sumtext">Оренда, проїзний і зв'язок уже вирішені. Керувати можна змінним: це ≈${recapWhole(recap.perDay)} PLN на день.</p>`));
+    parts.push(card(`Категорії проти ${recap.beforeMonth}`, `<span class="flex flex-col">${recap.categories.map(item => `<span class="flex justify-between items-center gap-3 min-h-[30px] text-sm text-sumink"><span class="flex items-center gap-2 min-w-0">${dot(color(item.name))}<span class="truncate">${esc(item.name)}</span></span><span class="shrink-0"><b>${recapWhole(item.value)}</b> <span class="inline-block min-w-[44px] text-right ${recapTone(item.change)}">${item.change === null ? '' : recapPct(item.change)}</span></span></span>`).join('')}</span>`));
+    if (recap.invest) {
+        const growth = recap.invest.growth === null ? '' : ` Вартість за місяць ${signedUsd(recap.invest.growth)}, це без внесків.`;
+        parts.push(card('Інвестиції', `<div class="flex justify-between items-baseline gap-2"><span class="text-[26px] leading-none font-bold text-sumink">${usd(recap.invest.usd)}${recap.invest.met ? ' <span class="text-xl text-sumgood">✓</span>' : ''}</span>${recap.invest.need > 0 ? `<span class="text-xs text-sumtext">треба ≈${usd(recap.invest.need)} на місяць</span>` : ''}</div>
+            <p class="text-xs leading-relaxed text-sumtext">Місяцем раніше ${usd(recap.invest.before)}.${growth}</p>`));
+    }
+    parts.push('<button type="button" id="recap-stats" class="w-full min-h-[52px] bg-sumsoft text-sumacc font-semibold rounded-2xl">Відкрити Стат за ' + recap.month + ' ›</button>');
+    return parts.join('');
+}
+
+function openRecapSheet() {
+    const recap = monthRecapData();
+    if (!recap) return;
+    $('recap-title').textContent = `Підсумок: ${recap.month}`;
+    $('recap-body').innerHTML = recapSheetHtml(recap);
+    show($('recap-modal'), true);
+}
+
 function openRecapStats() {
+    show($('recap-modal'), false);
     Object.assign(analytics.range, { ...newPeriod('month'), offset: -1 });
     analytics.kind = 'Expense';
     analytics.excluded.clear();
@@ -1419,9 +1473,10 @@ $('btn-setup').onclick = saveSetup;
 $('tx-modal').addEventListener('click', onChoose);
 $('btn-wallets').onclick = toggleWallets;
 $('month-card').onclick = openMonthStats;
+$('recap-modal').addEventListener('click', event => { if (event.target.closest('#recap-stats')) openRecapStats(); });
 $('recap-card').addEventListener('click', event => {
     if (event.target.closest('#recap-close')) closeRecap();
-    else if (event.target.closest('#recap-open')) openRecapStats();
+    else if (event.target.closest('#recap-open')) openRecapSheet();
 });
 $('btn-invest-sync').onclick = $('btn-sync').onclick;
 $('btn-gear').onclick = openSettings;

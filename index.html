@@ -354,6 +354,16 @@
         </div>
     </div>
 
+    <div id="recap-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex flex-col justify-end">
+        <div class="bg-sumcard rounded-t-[32px] p-5 safe-pb sheet-max overflow-y-auto border-t border-sumline">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="recap-title" class="text-xl font-bold text-sumink">Підсумок місяця</h2>
+                <button data-act="close" data-arg="recap-modal" aria-label="Закрити" class="p-2 text-sumtext bg-sumsoft rounded-xl"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+            </div>
+            <div id="recap-body" class="flex flex-col gap-3"></div>
+        </div>
+    </div>
+
     <div id="budget-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex flex-col justify-end">
         <div class="bg-sumcard rounded-t-[32px] p-6 safe-pb sheet-max overflow-y-auto border-t border-sumline">
             <div class="flex justify-between items-center mb-6">

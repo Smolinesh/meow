@@ -19,16 +19,29 @@ function recapCategories(current, before, parentOf, limit = 3) {
         .map(([name, value]) => ({ name, value, before: prev.get(name) || 0, change: recapChange(value, prev.get(name) || 0) }));
 }
 
-// Усе про гроші місяця: витрати, дохід, що лишилось, і порівняння з попереднім.
-function recapSpending({ spent, prevSpent, income }, parentOf) {
-    const total = spent.reduce((sum, tx) => sum + Number(tx.amount), 0);
-    const before = prevSpent.reduce((sum, tx) => sum + Number(tx.amount), 0);
-    const earned = income.reduce((sum, tx) => sum + Number(tx.amount), 0);
+// Що вважається потребою у правилі 50/30/20 і що фіксованим. Рядок без підкатегорії охоплює всю категорію.
+const RECAP_NEEDS = ['Житло', 'Їжа: Магазини', 'Транспорт: Громадський', 'Підписки: Зв\'язок'];
+const RECAP_FIXED = ['Житло: Оренда', 'Транспорт: Громадський', 'Підписки: Зв\'язок'];
+const recapIn = (category, list) => list.some(item => category === item || String(category).indexOf(item + ': ') === 0);
+const recapSum = list => list.reduce((sum, tx) => sum + Number(tx.amount), 0);
+
+// Усе про гроші місяця: витрати, дохід, що лишилось, норма заощаджень, 50/30/20 і фіксоване. days — днів у місяці.
+function recapSpending({ spent, prevSpent, income, days = 30 }, parentOf) {
+    const total = recapSum(spent);
+    const before = recapSum(prevSpent);
+    const earned = recapSum(income);
+    const needs = recapSum(spent.filter(tx => recapIn(tx.category, RECAP_NEEDS)));
+    const fixed = recapSum(spent.filter(tx => recapIn(tx.category, RECAP_FIXED)));
+    const share = value => earned > 0 ? value / earned : null;
+    const left = earned - total;
     return {
-        total, before, earned,
+        total, before, earned, left,
         change: recapChange(total, before),
-        left: earned - total,
-        categories: recapCategories(spent, prevSpent, parentOf)
+        categories: recapCategories(spent, prevSpent, parentOf, 5),
+        needs, wants: total - needs, needsShare: share(needs), wantsShare: share(total - needs),
+        saved: left, rate: share(left),
+        fixed, variable: total - fixed, fixedShare: total > 0 ? fixed / total : 0,
+        perDay: days > 0 ? (total - fixed) / days : 0
     };
 }
 

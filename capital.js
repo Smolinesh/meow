@@ -55,6 +55,7 @@ async function refreshCapital(force = false) {
     }
     renderGame();
     renderInvest();
+    renderMonthRecap();
 }
 
 function resetCapital() {

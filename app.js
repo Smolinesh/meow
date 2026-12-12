@@ -10,7 +10,7 @@ const API_TIMEOUT_MS = 45 * 1000;
 
 const STORE = {
     token: 'ft.token', pin: 'ft.pin', fails: 'ft.fails', passkey: 'ft.passkey',
-    queue: 'offlineTxQueue', wallets: 'ft.wallets', testMode: 'ft.testmode'
+    queue: 'offlineTxQueue', wallets: 'ft.wallets', testMode: 'ft.testmode', recap: 'ft.recap'
 };
 
 const ACCOUNTS = {
@@ -588,6 +588,75 @@ function renderMonthSummary() {
         </span>`;
 }
 
+// Підсумок минулого місяця: перші дні нового місяця показуємо картку, її можна закрити.
+const RECAP_DAYS = 10;
+const recapPct = share => share === null ? '' : `${share > 0 ? '+' : share < 0 ? '−' : ''}${Math.round(Math.abs(share) * 100)}%`;
+const recapTone = share => share === null || share === 0 ? 'text-sumtext' : share > 0 ? 'text-sumbad' : 'text-sumgood';
+
+function recapDismissed(key) {
+    try { return localStorage.getItem(STORE.recap) === key; } catch { return false; }
+}
+
+function recapInvestHtml(range) {
+    const data = capUi.data;
+    if (!data?.settings?.goals?.length) return '';
+    const flows = contributions(data);
+    const net = data.totals.netUSD || 0;
+    const goal = targetGoal(data, net);
+    const need = goal ? goalPlan(goal, net, flows).need : 0;
+    const money = recapInvested(flows, isoDay(range.start), isoDay(range.end), need);
+    const growth = data.daily?.length ? periodResult(data, INVEST_SECTIONS, { ...newPeriod('month'), offset: -1 }, range) : null;
+    if (money.usd === 0 && !growth?.result) return '';
+    const mark = money.met === null ? '' : money.met ? ' <span class="text-sumgood">✓</span>' : '';
+    const needText = need > 0 ? ` · треба ≈${usd(Math.round(need))} на місяць` : '';
+    const grown = growth && growth.kind === 'period' ? ` · вартість <span class="${pnlColor(growth.result)}">${signedUsd(growth.result)}</span>` : '';
+    return `<span class="text-xs text-sumtext">Відкладено в інвестиції <b class="text-sumink">${usd(money.usd)}</b>${mark}${needText}${grown}</span>`;
+}
+
+function renderMonthRecap() {
+    const box = $('recap-card');
+    const now = new Date();
+    const range = periodRange({ ...newPeriod('month'), offset: -1 }, now);
+    const key = isoDay(range.start).slice(0, 7);
+    const spent = statsInPeriod(range, 'Expense');
+    const recap = recapSpending({
+        spent,
+        prevSpent: statsInPeriod(periodRange({ ...newPeriod('month'), offset: -2 }, now), 'Expense'),
+        income: statsInPeriod(range, 'Income')
+    }, category => splitCategory(category)[0]);
+    const visible = now.getDate() <= RECAP_DAYS && recap.total > 0 && !recapDismissed(key);
+    show(box, visible);
+    if (!visible) return;
+    const month = UK_MONTHS_NOM[range.start.getMonth()].toLowerCase();
+    const beforeMonth = UK_MONTHS[periodRange({ ...newPeriod('month'), offset: -2 }, now).start.getMonth()];
+    const whole = value => fmtNumber(value).replace(/,\d\d$/, '');
+    const compare = recap.change === null ? '' : `<span class="${recapTone(recap.change)}">${recapPct(recap.change)}</span> проти ${beforeMonth}`;
+    const color = name => (EXPENSE_TREE[name] || EXPENSE_TREE['Інше']).color;
+    const top = recap.categories.map(item => `<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: ${color(item.name)}"></span>${esc(item.name)} ${whole(item.value)}${item.change === null ? '' : ` <span class="${recapTone(item.change)}">${recapPct(item.change)}</span>`}</span>`).join('');
+    const left = recap.earned > 0 ? `<span class="text-xs text-sumtext">Дохід ${whole(recap.earned)} · лишилось <b class="${recap.left >= 0 ? 'text-sumgood' : 'text-sumbad'}">${recap.left >= 0 ? '+' : '−'}${whole(Math.abs(recap.left))}</b></span>` : '';
+    box.dataset.key = key;
+    box.innerHTML = `
+        <button type="button" id="recap-open" class="w-full flex flex-col gap-2 text-left bg-sumcard rounded-[20px] px-4 py-3 pr-12 active:bg-sumsoft">
+            <span class="flex justify-between items-baseline gap-2 text-sm font-semibold text-sumink"><span>Підсумок: ${month}</span><span class="text-base font-bold">${fmt(recap.total)}</span></span>
+            ${compare ? `<span class="text-xs text-sumtext -mt-1">Витрати ${compare}</span>` : ''}
+            <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-sumtext">${top}</span>
+            ${left}${recapInvestHtml(range)}
+        </button>
+        <button type="button" id="recap-close" aria-label="Закрити підсумок" class="absolute right-1 top-1 w-11 h-11 flex items-center justify-center text-sumtext rounded-xl active:bg-sumsoft"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>`;
+}
+
+function openRecapStats() {
+    Object.assign(analytics.range, { ...newPeriod('month'), offset: -1 });
+    analytics.kind = 'Expense';
+    analytics.excluded.clear();
+    switchTab('analytics');
+}
+
+function closeRecap() {
+    try { localStorage.setItem(STORE.recap, $('recap-card').dataset.key || ''); } catch (error) { console.error(error); }
+    show($('recap-card'), false);
+}
+
 function openMonthStats() {
     Object.assign(analytics.range, newPeriod('month'));
     analytics.kind = 'Expense';
@@ -680,6 +749,7 @@ function renderList(list, containerId, { isInbox = false, emptyText = 'Нема�
 function renderTransactions() {
     const inbox = state.transactions.filter(needsReview);
     renderMonthSummary();
+    renderMonthRecap();
     renderOverview();
     renderList(inbox, 'inbox-container', { isInbox: true, emptyText: 'Inbox порожній 🎉' });
     show($('inbox-badge'), inbox.length > 0);
@@ -1349,6 +1419,10 @@ $('btn-setup').onclick = saveSetup;
 $('tx-modal').addEventListener('click', onChoose);
 $('btn-wallets').onclick = toggleWallets;
 $('month-card').onclick = openMonthStats;
+$('recap-card').addEventListener('click', event => {
+    if (event.target.closest('#recap-close')) closeRecap();
+    else if (event.target.closest('#recap-open')) openRecapStats();
+});
 $('btn-invest-sync').onclick = $('btn-sync').onclick;
 $('btn-gear').onclick = openSettings;
 $('inbox-row').onclick = openInbox;

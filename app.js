@@ -388,6 +388,8 @@ async function syncData() {
     if (!navigator.onLine) return updateSyncButton(`Офлайн (${readList(STORE.queue).length})`);
     updateSyncButton('Оновл...');
     const ticket = ++syncStarted;
+    // Капітал вантажимо паралельно з операціями, а не після них: так розділ готовий вдвічі швидше.
+    refreshCapital();
     try {
         const data = await api({ action: 'list' });
         if (ticket < syncApplied) return;
@@ -797,11 +799,17 @@ const emptyHtml = text => `<div class="p-6 text-center text-sumtext text-sm font
 
 // Скільки днів історії малювати одразу: вся історія на кожне оновлення гальмує телефон.
 const DAYS_PER_PAGE = 30;
+// На головному екрані спершу лише останні операції, решта за кнопкою.
+const OVERVIEW_OPS_PER_PAGE = 10;
 const listPages = new Map();
 
-function renderList(list, containerId, { isInbox = false, emptyText = 'Немає транзакцій.' } = {}) {
+function renderList(list, containerId, { isInbox = false, emptyText = 'Немає транзакцій.', opsPerPage = 0 } = {}) {
     const days = new Map();
-    list.map(tx => ({ tx, date: parseTxDate(tx.date) })).sort((a, b) => b.date - a.date).forEach(({ tx, date }) => {
+    let sorted = list.map(tx => ({ tx, date: parseTxDate(tx.date) })).sort((a, b) => b.date - a.date);
+    // Сторінка в операціях, а не в днях: так довгий день не розтягує екран.
+    const hidden = opsPerPage ? Math.max(0, sorted.length - opsPerPage * (listPages.get(containerId) || 1)) : 0;
+    if (hidden) sorted = sorted.slice(0, sorted.length - hidden);
+    sorted.forEach(({ tx, date }) => {
         const key = date.toDateString();
         if (!days.has(key)) days.set(key, { date, items: [], sum: 0 });
         const day = days.get(key);
@@ -809,9 +817,10 @@ function renderList(list, containerId, { isInbox = false, emptyText = 'Нема�
         if (tx.type === 'Expense') day.sum -= Number(tx.amount);
         else if (tx.type === 'Income') day.sum += Number(tx.amount);
     });
-    const visible = [...days.values()].slice(0, DAYS_PER_PAGE * (listPages.get(containerId) || 1));
-    const more = days.size > visible.length
-        ? `<button type="button" data-more="${containerId}" class="w-full mt-4 py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Показати ще (${days.size - visible.length} дн.)</button>`
+    const visible = opsPerPage ? [...days.values()] : [...days.values()].slice(0, DAYS_PER_PAGE * (listPages.get(containerId) || 1));
+    const left = opsPerPage ? hidden : days.size - visible.length;
+    const more = left > 0
+        ? `<button type="button" data-more="${containerId}" class="w-full mt-4 py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">Показати ще (${left}${opsPerPage ? '' : ' дн.'})</button>`
         : '';
     $(containerId).innerHTML = days.size
         ? visible.map(day => `<section class="mt-4">${dayHeaderHtml(day.date, day.sum)}<div class="space-y-1.5">${day.items.map(tx => txHtml(tx, isInbox)).join('')}</div></section>`).join('') + more
@@ -873,7 +882,7 @@ function renderOverview() {
     // Під час пошуку підсумки ховаються, щоб знайдене було одразу під полем.
     show($('overview-summary'), !query);
     show($('search-summary'), Boolean(query));
-    if (!query) return renderList(state.transactions.filter(tx => !needsReview(tx)), 'transactions-container');
+    if (!query) return renderList(state.transactions.filter(tx => !needsReview(tx)), 'transactions-container', { opsPerPage: OVERVIEW_OPS_PER_PAGE });
     // Під час пошуку показуємо всю історію, разом з операціями з Inbox.
     const found = searchTransactions(state.transactions, query);
     const spent = sumAmounts(found.filter(tx => tx.type === 'Expense'));

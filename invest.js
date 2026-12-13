@@ -255,7 +255,6 @@ function jarCardHtml(m) {
 }
 
 const monthYear = day => `${UK_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
-const longDeadline = day => `${Number(day.slice(8, 10))} ${UK_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
 
 // Картка плану: скільки треба відкладати на місяць, скільки відкладено цього й минулого місяця і коли буде ціль у твоєму темпі.
 const UK_MONTHS_LOC = ['січні', 'лютому', 'березні', 'квітні', 'травні', 'червні', 'липні', 'серпні', 'вересні', 'жовтні', 'листопаді', 'грудні'];

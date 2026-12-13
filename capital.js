@@ -30,9 +30,23 @@ const dayText = day => day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice
 
 // ---------- Завантаження ----------
 
+let capitalRequest = null;
+
+// Один запит за раз: вкладки й синхронізація не дублюють виклик. Примусове оновлення чекає поточний і йде слідом.
 async function refreshCapital(force = false) {
     if (!unlocked || !navigator.onLine) return renderGame();
     if (!force && capUi.data && Date.now() - capUi.loadedAt < CAPITAL_STALE_MS) return renderGame();
+    if (capitalRequest) {
+        if (!force) return capitalRequest;
+        await capitalRequest.catch(() => {});
+        if (capitalRequest) return capitalRequest;
+    }
+    const request = loadCapital(force);
+    capitalRequest = request;
+    try { await request; } finally { if (capitalRequest === request) capitalRequest = null; }
+}
+
+async function loadCapital(force) {
     try {
         // lazy: без історії по днях, вона тягнеться окремо. Старий бекенд прапорець ігнорує й віддає все одразу.
         const data = await api({ action: 'capital', lazy: true });
@@ -56,6 +70,13 @@ async function refreshCapital(force = false) {
     renderGame();
     renderInvest();
     renderMonthRecap();
+    prefetchHistory();
+}
+
+// Історія по днях потрібна графікам і періодам. Підтягуємо її тихо, поки людина дивиться на перший екран, щоб вона вже була під рукою.
+function prefetchHistory() {
+    if (!capUi.data?.dailyLazy || capUi.hist.rows || capUi.hist.state !== 'idle') return;
+    setTimeout(() => { if (capUi.data && !capUi.hist.rows && capUi.hist.state === 'idle') loadHistory(); }, 400);
 }
 
 function resetCapital() {

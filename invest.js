@@ -68,8 +68,8 @@ function drawLines(id, series, lines) {
             maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${usd(ctx.parsed.y)}` } } },
             scales: {
-                x: { ticks: { color: '#a6abc3', maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { color: '#a6abc3', maxTicksLimit: 5, callback: v => usd(v) }, grid: { color: '#3a3f56' } }
+                x: { ticks: { color: themed('#a6abc3', '#5a5e64'), maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: themed('#a6abc3', '#5a5e64'), maxTicksLimit: 5, callback: v => usd(v) }, grid: { color: themed('#3a3f56', '#dddcd6') } }
             }
         }
     });
@@ -218,16 +218,16 @@ function jarCardHtml(m) {
     const node = i => {
         const reached = net >= stages[i];
         const selected = i === stage;
-        const fill = reached ? '#7479ff' : selected ? '#4a4ec2' : '#2f3347';
+        const fill = reached ? themed('#7479ff', '#5154d4') : selected ? themed('#4a4ec2', '#a9abe8') : 'rgb(var(--sumsoft))';
         return `<button type="button" data-inv-stage="${i}" aria-label="Показати банку на ${usd(stages[i])}" class="absolute right-0 w-[58px] h-11 -mb-[22px] flex items-center justify-end gap-1.5 pr-[8px]" style="${along(stages[i] / stages[2])}">
             <span class="text-xs font-semibold ${selected ? 'text-sumink' : 'text-sumtext'}">${jarShort(stages[i])}</span>
-            <span class="block w-[22px] h-[22px] rounded-full box-border shrink-0" style="border:3px solid #22253a;background:${fill};${selected ? 'box-shadow:0 0 0 2px #7479ff;' : ''}"></span></button>`;
+            <span class="block w-[22px] h-[22px] rounded-full box-border shrink-0" style="border:3px solid rgb(var(--sumcard));background:${fill};${selected ? `box-shadow:0 0 0 2px ${themed('#7479ff', '#5154d4')};` : ''}"></span></button>`;
     };
 
     return `<div class="relative bg-sumcard rounded-[22px] p-[18px] flex flex-col gap-2.5">
         <div class="flex items-center justify-between min-h-[22px]">
             <p class="text-[13px] font-semibold text-sumink">${title}</p>
-            <button type="button" data-inv-action="legend" aria-label="Що означають камінці" class="absolute right-1 top-1 w-11 h-11 flex items-center justify-center"><span class="inline-flex w-[22px] h-[22px] rounded-full items-center justify-center text-[13px] font-bold text-sumacc" style="border:1.8px solid #aaadff">i</span></button>
+            <button type="button" data-inv-action="legend" aria-label="Що означають камінці" class="absolute right-1 top-1 w-11 h-11 flex items-center justify-center"><span class="inline-flex w-[22px] h-[22px] rounded-full items-center justify-center text-[13px] font-bold text-sumacc" style="border:1.8px solid currentColor">i</span></button>
         </div>
         <div class="relative">
             <div class="mx-auto relative w-[90%]" style="aspect-ratio:${full.VBW.toFixed(0)}/${full.VBH}">
@@ -236,7 +236,7 @@ function jarCardHtml(m) {
             </div>
             <div class="absolute left-0 top-0 bottom-0 w-[58px]">
                 <div class="absolute left-[39px] -ml-[1.5px] top-[14px] bottom-[14px] w-[3px] rounded-sm bg-sumsoft"></div>
-                <div class="absolute left-[39px] -ml-[1.5px] bottom-[14px] w-[3px] rounded-sm" style="height:calc((100% - 28px) * ${Math.min(1, net / stages[2]).toFixed(4)});background:#7479ff"></div>
+                <div class="absolute left-[39px] -ml-[1.5px] bottom-[14px] w-[3px] rounded-sm" style="height:calc((100% - 28px) * ${Math.min(1, net / stages[2]).toFixed(4)});background:${themed('#7479ff', '#5154d4')}"></div>
                 ${[0, 1, 2].map(node).join('')}
             </div>
             <div class="absolute right-0 bottom-[12%] flex flex-col items-start gap-1.5 text-xs text-sumink">
@@ -250,7 +250,7 @@ function jarCardHtml(m) {
             ${net ? `<p class="mt-0.5 text-xs text-sumtext/80">${plnHint(net)}</p>` : ''}
         </div>
         ${marks ? `<p class="text-xs text-sumtext text-center">${marks}</p>` : ''}
-        ${invUi.legend ? `<div class="absolute z-10 left-[18px] right-[18px] top-12 bg-[#2a2d3f] border border-sumline rounded-2xl px-4 py-3.5 shadow-[0_12px_28px_rgba(0,0,0,.45)] flex flex-col gap-2 text-[13px] leading-snug text-sumtext text-left">${JAR_LEGEND_HELP}</div>` : ''}
+        ${invUi.legend ? `<div class="absolute z-10 left-[18px] right-[18px] top-12 bg-sumsoft border border-sumline rounded-2xl px-4 py-3.5 shadow-[0_12px_28px_rgba(0,0,0,.35)] flex flex-col gap-2 text-[13px] leading-snug text-sumtext text-left">${JAR_LEGEND_HELP}</div>` : ''}
     </div>`;
 }
 
@@ -261,15 +261,19 @@ const longDeadline = day => `${Number(day.slice(8, 10))} ${UK_MONTHS[Number(day.
 const UK_MONTHS_LOC = ['січні', 'лютому', 'березні', 'квітні', 'травні', 'червні', 'липні', 'серпні', 'вересні', 'жовтні', 'листопаді', 'грудні'];
 
 function planCardHtml(goal, plan, now = new Date()) {
-    const cell = (label, value, hint, extra = '') => `<div class="flex flex-col gap-0.5 min-w-0 ${extra}"><p class="text-xs text-sumtext truncate">${label}</p><p class="text-[19px] leading-tight font-bold text-sumink">${value}</p><p class="text-[11px] text-sumtext truncate">${hint}</p></div>`;
+    // На світлому тлі кожне віконце має свій колір: минулий місяць індиго, цей зелений, потрібна сума бурштинова.
+    const tints = { last: ['#e4e5f8', '#3f42b8'], now: ['#dbefe6', '#17633f'], need: ['#f6ebcb', '#7a4d00'] };
+    const cell = (label, value, hint, extra = '', tint = null) => themed(
+        `<div class="flex flex-col gap-0.5 min-w-0 ${extra}"><p class="text-xs text-sumtext truncate">${label}</p><p class="text-[19px] leading-tight font-bold text-sumink">${value}</p><p class="text-[11px] text-sumtext truncate">${hint}</p></div>`,
+        `<div class="flex flex-col gap-0.5 min-w-0 rounded-2xl px-2.5 py-2.5" style="background: ${tint ? tints[tint][0] : 'rgb(var(--sumsoft))'}"><p class="text-[11.5px] leading-tight" style="color: #4f5359">${label}</p><p class="text-[19px] leading-tight font-bold" style="color: ${tint ? tints[tint][1] : 'inherit'}">${value}</p><p class="text-[11px] leading-tight" style="color: #4f5359">${hint}</p></div>`);
     const monthName = offset => UK_MONTHS_NOM[(now.getMonth() + 12 + offset) % 12].toLowerCase();
     const need = Math.ceil(plan.need);
     const pace = Math.round(plan.pace);
     const ok = plan.status !== 'done' && plan.status !== 'nodate' && plan.status !== 'overdue';
     const third = plan.status === 'overdue'
-        ? cell('Лишилось', usd(plan.remaining), 'термін минув', 'border-l border-sumline pl-3')
-        : ok ? cell('Треба в місяць', `<span class="text-sumacc">${usd(need)}</span>`, `до ${monthYear(goal.deadline)}`, 'border-l border-sumline pl-3')
-            : cell('Треба в місяць', '—', plan.status === 'done' ? 'ціль досягнута' : 'без дати', 'border-l border-sumline pl-3');
+        ? cell('Лишилось', usd(plan.remaining), 'термін минув', 'border-l border-sumline pl-3', 'need')
+        : ok ? cell('Треба в місяць', themed(`<span class="text-sumacc">${usd(need)}</span>`, usd(need)), `до ${monthYear(goal.deadline)}`, 'border-l border-sumline pl-3', 'need')
+            : cell('Треба в місяць', '—', plan.status === 'done' ? 'ціль досягнута' : 'без дати', 'border-l border-sumline pl-3', 'need');
     let line;
     if (plan.status === 'done') line = 'Ціль досягнута. Можна ставити нову.';
     else if (plan.status === 'nodate') line = 'Постав дату цілі, і я порахую, скільки треба відкладати.';
@@ -280,13 +284,13 @@ function planCardHtml(goal, plan, now = new Date()) {
         line = `У такому темпі (${usd(pace)} на місяць) ціль буде <b class="font-semibold text-sumink">${when}</b>.${pace < need ? ` <span class="text-sumwarn">До дедлайну бракує ${usd(need - pace)} на місяць.</span>` : ''}`;
     }
     return `<div class="bg-sumcard rounded-[22px] px-4 py-3.5 flex flex-col gap-3">
-        <div class="grid grid-cols-3 gap-3 items-start">
-            ${cell('Минулий місяць', usd(plan.prevMonth), monthName(-1))}
-            ${cell('Цей місяць', usd(plan.thisMonth), monthName(0), 'border-l border-sumline pl-3')}
+        <div class="grid grid-cols-3 items-stretch ${themed('gap-3', 'gap-2')}">
+            ${cell('Минулий місяць', usd(plan.prevMonth), monthName(-1), '', 'last')}
+            ${cell('Цей місяць', usd(plan.thisMonth), monthName(0), 'border-l border-sumline pl-3', 'now')}
             ${third}
         </div>
         <p class="border-t border-sumline pt-3 text-[13px] leading-snug text-sumtext">${line}</p>
-        <button type="button" data-inv-action="goals" class="text-left text-xs font-semibold text-sumacc min-h-[28px]">Ціль ${usd(goal.usd)} ${goal.deadline ? `до ${monthYear(goal.deadline)}` : 'без дати'} · змінити ›</button>
+        <button type="button" data-inv-action="goals" class="${themed('text-left text-xs font-semibold text-sumacc min-h-[28px]', 'text-left text-[13px] font-semibold text-sumacc min-h-[44px] w-full rounded-2xl px-4 bg-sumacc/15')}">Ціль ${usd(goal.usd)} ${goal.deadline ? `до ${monthYear(goal.deadline)}` : 'без дати'} · змінити ›</button>
     </div>`;
 }
 

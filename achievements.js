@@ -40,11 +40,11 @@ function medal(a, size = 84) {
     const ring = !a.once;
     const around = 2 * Math.PI * 40;
     const share = complete ? 1 : a.progress;
-    const arc = complete ? '#f2c14e' : a.over ? '#ff8a7e' : lighten(a.color, 0.3);
+    const arc = complete ? themed('#f2c14e', '#e5a823') : a.over ? themed('#ff8a7e', '#d0443a') : lighten(a.color, 0.3);
     const face = started
         ? `<circle cx="44" cy="44" r="${ring ? 33 : 40}" fill="${a.color}"/><circle cx="44" cy="44" r="${ring ? 33 : 40}" fill="url(#medal-shine)"/>`
-        : `<circle cx="44" cy="44" r="${ring ? 33 : 39}" fill="#2f3347"${ring ? '' : ' stroke="#4a5068" stroke-width="2"'}/>`;
-    const track = ring ? '<circle cx="44" cy="44" r="40" fill="none" stroke="#353a50" stroke-width="6"/>' : '';
+        : `<circle cx="44" cy="44" r="${ring ? 33 : 39}" fill="${themed('#2f3347', '#e5e4df')}"${ring ? '' : ` stroke="${themed('#4a5068', '#cfcdc6')}" stroke-width="2"`}/>`;
+    const track = ring ? `<circle cx="44" cy="44" r="40" fill="none" stroke="${themed('#353a50', '#e0dfd9')}" stroke-width="6"/>` : '';
     const progress = ring && share > 0.005
         ? `<circle cx="44" cy="44" r="40" fill="none" stroke="${arc}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${Math.max(0.5, share * around)} ${around}" transform="rotate(-90 44 44)"/>`
         : '';

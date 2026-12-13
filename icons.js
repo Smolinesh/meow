@@ -3,6 +3,9 @@
 // ===================== Двоколірні значки =====================
 // Кожен значок — це заливка (напівпрозора) і лінії поверх неї, обидві в кольорі категорії.
 
+// Світла тема вмикається скриптом theme.js (window.IS_LIGHT). Поза браузером, у тестах, завжди темна.
+const themed = (dark, light) => (typeof window !== 'undefined' && window.IS_LIGHT) ? light : dark;
+
 const circlePath = (x, y, r) => `M${x} ${y - r}a${r} ${r} 0 100 ${r * 2} ${r} ${r} 0 000-${r * 2}z`;
 
 const ICONS = {
@@ -68,14 +71,16 @@ function iconSvg(name, color, size = 22) {
 }
 
 // Значок на світлій плитці того самого кольору.
-// Світліший відтінок того самого кольору, щоб значок читався на темному.
+// Світліший відтінок того самого кольору, щоб значок читався на темному. На світлому тлі навпаки: трохи темніший.
 function lighten(color, amount = 0.35) {
     const channel = at => parseInt(color.slice(at, at + 2), 16);
-    return '#' + [1, 3, 5].map(at => Math.round(channel(at) + (255 - channel(at)) * amount).toString(16).padStart(2, '0')).join('');
+    const light = typeof window !== 'undefined' && window.IS_LIGHT;
+    const mix = value => Math.round(light ? value * (1 - amount * 0.45) : value + (255 - value) * amount);
+    return '#' + [1, 3, 5].map(at => mix(channel(at)).toString(16).padStart(2, '0')).join('');
 }
 
 function iconTile(name, color, size = 44) {
-    return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}33">${iconSvg(name, lighten(color), Math.round(size * 0.64))}</span>`;
+    return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}${themed('33', '26')}">${iconSvg(name, lighten(color), Math.round(size * 0.64))}</span>`;
 }
 
 // Банківські картки замість букв: червона PKO зі смугами і чорна Monobank зі значком безконтактної оплати.
@@ -128,10 +133,12 @@ function coinTile(asset, fallbackColor, size = 42) {
     return `<span class="shrink-0 flex items-center justify-center" style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.34)}px; background-color: ${color}"><svg aria-hidden="true" width="${Math.round(size * 0.66)}" height="${Math.round(size * 0.66)}" viewBox="0 0 24 24">${art}</svg></span>`;
 }
 
-// Темна картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
-const tintStyle = color => `background-color: #232635; background-image: linear-gradient(${color}1f, ${color}1f); border-color: ${color}55`;
-// Приглушений кольоровий блок із білим текстом. Перший колір лишається, якщо телефон не вміє color-mix.
-const heroStyle = color => `background-color: ${color}; background-image: linear-gradient(135deg, color-mix(in srgb, ${color} 70%, #181a24), color-mix(in srgb, ${color} 38%, #181a24))`;
+// Картка, ледь підфарбована в колір того, що на ній, щоб сусідні не зливалися.
+const tintStyle = color => `background-color: rgb(var(--sumcard)); background-image: linear-gradient(${color}${themed('1f', '14')}, ${color}${themed('1f', '14')}); border-color: ${color}${themed('55', '40')}`;
+// Кольоровий блок із білим текстом: на темному приглушений, на світлому яскравий із переходом у фіолетовий. Перший колір лишається, якщо телефон не вміє color-mix.
+const heroStyle = color => themed(
+    `background-color: ${color}; background-image: linear-gradient(135deg, color-mix(in srgb, ${color} 70%, #181a24), color-mix(in srgb, ${color} 38%, #181a24))`,
+    `background-color: ${color}; background-image: linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 62%, #8e3fa9))`);
 
 // Значки, що стоять прямо в розмітці сторінки: <span data-icon="cash" data-color="#23854c">.
 if (typeof document !== 'undefined') {

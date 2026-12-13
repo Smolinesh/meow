@@ -316,6 +316,24 @@ function renderSecurity() {
     const testing = isTestMode();
     $('btn-testmode').textContent = testing ? '🧪 Тестовий режим увімкнено: вимкнути' : '🧪 Тестовий режим (без нагород)';
     show($('testmode-note'), testing);
+    renderThemeTiles();
+}
+
+// Плитки теми в налаштуваннях: вибрана підсвічена, у решти порожнє коло.
+function renderThemeTiles() {
+    const mode = window.themeMode ? window.themeMode() : 'auto';
+    document.querySelectorAll('[data-act="theme"]').forEach(tile => {
+        const selected = tile.dataset.arg === mode;
+        tile.setAttribute('aria-pressed', String(selected));
+        tile.classList.toggle('border-sumacc', selected);
+        tile.classList.toggle('bg-sumacc/10', selected);
+        tile.classList.toggle('border-sumline', !selected);
+        const check = tile.querySelector('[data-theme-check]');
+        check.textContent = selected ? '✓' : '';
+        check.classList.toggle('bg-sumacc', selected);
+        check.classList.toggle('border-sumacc', selected);
+        check.classList.toggle('border-sumline', !selected);
+    });
 }
 
 // Тестовий режим діє лише на цьому пристрої: нагороди не записуються в таблицю, решта працює як завжди.
@@ -666,19 +684,19 @@ function recapSheetHtml(recap) {
     const previous = recap.before > 0 ? `<span class="text-sm font-semibold ${recapTone(recap.change)}">${recapPct(recap.change)} проти ${recap.beforeMonth}</span>` : '';
     parts.push(card('Витрати', `<div class="flex justify-between items-baseline gap-2"><span class="text-[28px] leading-none font-bold text-sumink whitespace-nowrap">${recapWhole(recap.total)} <span class="text-base text-sumtext font-semibold">PLN</span></span>${previous}</div>
         ${recap.before > 0 ? `<div class="flex flex-col gap-2">
-            <span class="flex flex-col gap-1"><span class="flex justify-between text-xs text-sumtext"><span>${recap.beforeName}</span><span>${recapWhole(recap.before)}</span></span>${track(1, '#4a4f68')}</span>
-            <span class="flex flex-col gap-1"><span class="flex justify-between text-xs text-sumtext"><span>${UK_MONTHS_NOM[recap.range.start.getMonth()]}</span><span>${recapWhole(recap.total)}</span></span>${track(recap.total / recap.before, '#7479ff')}</span></div>` : ''}`));
+            <span class="flex flex-col gap-1"><span class="flex justify-between text-xs text-sumtext"><span>${recap.beforeName}</span><span>${recapWhole(recap.before)}</span></span>${track(1, themed('#4a4f68', '#b9b8c6'))}</span>
+            <span class="flex flex-col gap-1"><span class="flex justify-between text-xs text-sumtext"><span>${UK_MONTHS_NOM[recap.range.start.getMonth()]}</span><span>${recapWhole(recap.total)}</span></span>${track(recap.total / recap.before, themed('#7479ff', '#5154d4'))}</span></div>` : ''}`));
     if (recap.rate !== null) {
         const toInvest = recap.invest && recap.saved > 0 ? Math.min(1, recap.invest.usd * usdRate() / recap.saved) : null;
         parts.push(card('Норма заощаджень', `<div class="flex justify-between items-baseline gap-2"><span class="text-[30px] leading-none font-bold ${recap.rate >= 0.2 ? 'text-sumgood' : 'text-sumink'}">${recapPercent(recap.rate)}</span><span class="text-xs text-sumtext text-right">дохід ${recapWhole(recap.earned)} · лишилось ${recap.saved < 0 ? '−' : ''}${recapWhole(Math.abs(recap.saved))}</span></div>
-            ${track(Math.max(0, recap.rate), '#4fd1b0', 0.2)}
+            ${track(Math.max(0, recap.rate), themed('#4fd1b0', '#17917a'), 0.2)}
             <p class="text-xs leading-relaxed text-sumtext">Риска: 20%, мінімум, до якого радять прагнути.${toInvest !== null && usdRate() ? ` З лишку в інвестиції пішло ${usd(recap.invest.usd)} (${recapPercent(toInvest)}).` : ''}</p>`));
         const row = (name, share, value, mark, tint) => `<span class="flex flex-col gap-1.5"><span class="flex justify-between items-baseline gap-2 text-sm"><span class="font-semibold text-sumink">${name}</span><span class="text-sumink"><b>${recapPercent(share)}</b> <span class="text-xs text-sumtext">· ${recapWhole(value)} · орієнтир ${mark * 100}%</span></span></span>${track(Math.max(0, share), tint, mark)}</span>`;
-        parts.push(card('Правило 50 / 30 / 20', `${row('Потреби', recap.needsShare, recap.needs, 0.5, '#8aa2ff')}${row('Бажання', recap.wantsShare, recap.wants, 0.3, '#f9a949')}${row('Заощадження', recap.rate, recap.saved, 0.2, '#4fd1b0')}
+        parts.push(card('Правило 50 / 30 / 20', `${row('Потреби', recap.needsShare, recap.needs, 0.5, themed('#8aa2ff', '#4a63cf'))}${row('Бажання', recap.wantsShare, recap.wants, 0.3, themed('#f9a949', '#cf7a10'))}${row('Заощадження', recap.rate, recap.saved, 0.2, themed('#4fd1b0', '#17917a'))}
             <p class="text-xs leading-relaxed text-sumtext">Потреби: житло, продукти з магазинів, проїзний, зв'язок. Решта витрат: бажання.</p>`));
     }
-    parts.push(card('Фіксоване і змінне', `<span class="flex h-2.5 rounded-[5px] overflow-hidden gap-0.5"><span style="width:${(recap.fixedShare * 100).toFixed(1)}%;background:#aaadff"></span><span style="width:${((1 - recap.fixedShare) * 100).toFixed(1)}%;background:#f9a949"></span></span>
-        <span class="flex justify-between text-sm text-sumink"><span class="flex items-center gap-2">${dot('#aaadff')}Фіксоване <b>${recapWhole(recap.fixed)}</b></span><span class="flex items-center gap-2">${dot('#f9a949')}Змінне <b>${recapWhole(recap.variable)}</b></span></span>
+    parts.push(card('Фіксоване і змінне', `<span class="flex h-2.5 rounded-[5px] overflow-hidden gap-0.5"><span style="width:${(recap.fixedShare * 100).toFixed(1)}%;background:${themed('#aaadff', '#5154d4')}"></span><span style="width:${((1 - recap.fixedShare) * 100).toFixed(1)}%;background:#f9a949"></span></span>
+        <span class="flex justify-between text-sm text-sumink"><span class="flex items-center gap-2">${dot(themed('#aaadff', '#5154d4'))}Фіксоване <b>${recapWhole(recap.fixed)}</b></span><span class="flex items-center gap-2">${dot(themed('#f9a949', '#cf7a10'))}Змінне <b>${recapWhole(recap.variable)}</b></span></span>
         <p class="text-xs leading-relaxed text-sumtext">Оренда, проїзний і зв'язок уже вирішені. Керувати можна змінним: це ≈${recapWhole(recap.perDay)} PLN на день.</p>`));
     parts.push(card(`Категорії проти ${recap.beforeMonth}`, `<span class="flex flex-col">${recap.categories.map(item => `<span class="flex justify-between items-center gap-3 min-h-[30px] text-sm text-sumink"><span class="flex items-center gap-2 min-w-0">${dot(color(item.name))}<span class="truncate">${esc(item.name)}</span></span><span class="shrink-0"><b>${recapWhole(item.value)}</b> <span class="inline-block min-w-[44px] text-right ${recapTone(item.change)}">${item.change === null ? '' : recapPct(item.change)}</span></span></span>`).join('')}</span>`));
     if (recap.invest) {
@@ -953,7 +971,7 @@ function openCategoryDetails(parent, sub = null) {
                 <span class="flex items-center gap-2.5 text-sm font-semibold text-sumink">${solidTile(getIcon(category), tone, 30)}${esc(name)}</span>
                 <span class="text-sm font-bold text-sumink">${fmt(sum)} <span class="text-[11px] text-sumtext">${percent.toFixed(0)}%</span></span>
             </div>
-            <div class="w-full bg-black/30 rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${tone}"></div></div>
+            <div class="w-full bg-sumink/15 rounded-full h-[6px]"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${tone}"></div></div>
         </div>`;
     }).join('');
     $('sub-summary').innerHTML = categorySummaryHtml(parent, total);
@@ -1381,7 +1399,7 @@ function drawChart(entries) {
             labels: empty ? ['Немає'] : entries.map(([category]) => category),
             datasets: [{
                 data: empty ? [1] : entries.map(([, sum]) => sum),
-                backgroundColor: empty ? ['#3a3f56'] : entries.map(([category]) => categoryColor(category)),
+                backgroundColor: empty ? [chartLine()] : entries.map(([category]) => categoryColor(category)),
                 borderWidth: 0, spacing: empty ? 0 : 8
             }]
         },
@@ -1405,7 +1423,7 @@ function categoryHtml(category, sum, previous) {
     const budget = budgetFor(category);
     const diff = previous === null ? 0 : round2(sum - previous);
     const bar = excluded ? '' : budget ? budgetBarHtml(category, sum, budget)
-        : `<div class="w-full bg-black/30 rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
+        : `<div class="w-full bg-sumink/15 rounded-full h-[6px] mt-1"><div class="h-[6px] rounded-full" style="width: ${percent}%; background-color: ${categoryColor(category)}"></div></div>`;
     const change = excluded || !diff ? '' : ` · <span class="${changeColor(diff)}">${changeText(diff)}</span>`;
     return `
     <div class="p-3.5 rounded-[20px] border mb-2 cursor-pointer ${excluded ? 'opacity-40' : ''}" style="${tintStyle(categoryColor(category))}" data-category="${esc(category)}">
@@ -1459,13 +1477,25 @@ function toggleCategory(category) {
 
 // ===================== Запуск =====================
 
-if (window.Chart) Object.assign(Chart.defaults, { color: '#a6abc3', borderColor: '#3a3f56' });
+const chartInk = () => window.IS_LIGHT ? '#5a5e64' : '#a6abc3';
+const chartLine = () => window.IS_LIGHT ? '#dddcd6' : '#3a3f56';
+if (window.Chart) Object.assign(Chart.defaults, { color: chartInk(), borderColor: chartLine() });
+
+// Зміна теми (вибір у налаштуваннях чи перемикання iPhone): оновити кольори графіків і перемалювати поточний екран.
+window.addEventListener('themechange', () => {
+    if (window.Chart) Object.assign(Chart.defaults, { color: chartInk(), borderColor: chartLine() });
+    if (!unlocked) return;
+    renderTransactions();
+    renderPickers();
+    switchTab(state.tab);
+    renderSecurity();
+});
 
 // Один обробник для динамічних елементів: дані користувача не потрапляють у код.
 // Кнопки в розмітці описані атрибутами data-act та data-arg, а не вбудованим кодом: тоді CSP може забороняти вбудовані скрипти.
 const CLICK_ACTIONS = {
     tab: switchTab, invest: openInvest, back: closeSubView, 'edit-balance': openBalanceModal, 'save-balance': saveNewBalance,
-    account: openAccountDetails, faceid: enableFaceId, 'test-mode': toggleTestMode, lock: () => showAuthScreen(), forget: confirmForget,
+    account: openAccountDetails, theme: mode => window.setThemeMode(mode), faceid: enableFaceId, 'test-mode': toggleTestMode, lock: () => showAuthScreen(), forget: confirmForget,
     'close-tx': closeTxModal, 'form-type': setFormType, split: toggleSplitMode, 'split-row': () => addSplitRow(),
     close: id => show($(id), false)
 };

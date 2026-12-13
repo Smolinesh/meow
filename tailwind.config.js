@@ -5,21 +5,26 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                sumbg: '#181a24',      // тло
-                sumcard: '#232635',    // картки
-                sumsoft: '#2f3347',    // заглиблення, натиснуте
-                sumline: '#3a3f56',    // рамки
-                sumink: '#eef0f8',     // основний текст
-                sumtext: '#a6abc3',    // другорядний текст
-                sumacc: '#5b5fd9',     // акцент інтерфейсу (заливка)
-                sumgood: '#22835a',    // увімкнені «Доходи»
-                sumbad: '#c2483e',     // видалення
-                sumexp: '#bd4d38',     // увімкнені «Витрати»
-                sumwarn: '#f2c46c',    // увага
-                sumwarnbg: '#383021'
+                // Кольори беруться зі змінних (див. <style> у index.html): темна й світла теми мають свої значення.
+                sumbg: 'rgb(var(--sumbg) / <alpha-value>)',        // тло
+                sumcard: 'rgb(var(--sumcard) / <alpha-value>)',    // картки
+                sumsoft: 'rgb(var(--sumsoft) / <alpha-value>)',    // заглиблення, натиснуте
+                sumline: 'rgb(var(--sumline) / <alpha-value>)',    // рамки
+                sumink: 'rgb(var(--sumink) / <alpha-value>)',      // основний текст
+                sumtext: 'rgb(var(--sumtext) / <alpha-value>)',    // другорядний текст
+                sumacc: 'rgb(var(--sumacc) / <alpha-value>)',      // акцент інтерфейсу (заливка)
+                sumgood: 'rgb(var(--sumgood) / <alpha-value>)',    // увімкнені «Доходи»
+                sumbad: 'rgb(var(--sumbad) / <alpha-value>)',      // видалення
+                sumexp: 'rgb(var(--sumexp) / <alpha-value>)',      // увімкнені «Витрати»
+                sumwarn: 'rgb(var(--sumwarn) / <alpha-value>)',    // увага
+                sumwarnbg: 'rgb(var(--sumwarnbg) / <alpha-value>)'
             },
-            // На темному тлі кольоровий текст має бути світлішим за заливку того самого кольору.
-            textColor: { sumacc: '#aaadff', sumgood: '#5ed29b', sumbad: '#ff8a7e' },
+            // Кольоровий текст: на темному тлі світліший за заливку того самого кольору, на світлому темніший.
+            textColor: {
+                sumacc: 'rgb(var(--sumacc-text) / <alpha-value>)',
+                sumgood: 'rgb(var(--sumgood-text) / <alpha-value>)',
+                sumbad: 'rgb(var(--sumbad-text) / <alpha-value>)'
+            },
             fontFamily: { sans: ['Onest', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'] }
         }
     }

@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#181a24">
+    <script src="theme.js"></script>
     <title>Meow</title>
     <meta name="apple-mobile-web-app-title" content="Meow">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -20,11 +21,34 @@
         .safe-pb { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        :root { color-scheme: dark; }
-        body { background-color: #181a24; color: #eef0f8; font-variant-numeric: tabular-nums; }
+        /* Кольори інтерфейсу: тема ставиться скриптом theme.js на <html data-theme>. Значення це «R G B» для Tailwind. */
+        :root {
+            color-scheme: dark;
+            --sumbg: 24 26 36; --sumcard: 35 38 53; --sumsoft: 47 51 71; --sumline: 58 63 86; --sumink: 238 240 248; --sumtext: 166 171 195;
+            --sumacc: 91 95 217; --sumgood: 34 131 90; --sumbad: 194 72 62; --sumexp: 189 77 56; --sumwarn: 242 196 108; --sumwarnbg: 56 48 33;
+            --sumacc-text: 170 173 255; --sumgood-text: 94 210 155; --sumbad-text: 255 138 126;
+            --hero: linear-gradient(160deg, #2d3146 0%, #222534 100%);
+            --nav-pill: rgba(150, 153, 255, .18);
+        }
+        :root[data-theme="light"] {
+            color-scheme: light;
+            --sumbg: 236 235 232; --sumcard: 250 250 248; --sumsoft: 229 228 223; --sumline: 221 220 214; --sumink: 34 36 39; --sumtext: 90 94 100;
+            --sumacc: 81 84 212; --sumgood: 29 114 73; --sumbad: 185 58 47; --sumexp: 194 74 51; --sumwarn: 132 84 0; --sumwarnbg: 246 235 203;
+            --sumacc-text: 63 66 184; --sumgood-text: 29 114 73; --sumbad-text: 185 58 47;
+            --hero: linear-gradient(135deg, #4647cf 0%, #8e3fa9 100%);
+            --nav-pill: rgba(81, 84, 212, .14);
+        }
+        body { background-color: rgb(var(--sumbg)); color: rgb(var(--sumink)); font-variant-numeric: tabular-nums; }
+        /* Світла тема: кольоровий баланс, м'яка тінь карток, кнопка «+» на градієнті. */
+        html[data-theme="light"] .bg-sumcard { box-shadow: 0 1px 2px rgba(34, 36, 39, .06); }
+        html[data-theme="light"] #overview-summary > div:first-child { border-color: transparent; box-shadow: 0 10px 24px rgba(88, 63, 190, .28); }
+        html[data-theme="light"] #overview-summary [class*="bg-white/5"] { background-color: rgba(255, 255, 255, .16); }
+        html[data-theme="light"] #btn-wallets { color: #fff; }
+        html[data-theme="light"] #main-nav, html[data-theme="light"] #invest-nav { border-top: 1px solid rgb(var(--sumline)); box-shadow: none; }
+        html[data-theme="light"] #btn-add-modal, html[data-theme="light"] #btn-add-invest { background-image: linear-gradient(135deg, #4647cf, #8e3fa9); box-shadow: 0 6px 16px rgba(88, 63, 190, .35); }
         /* Активна вкладка має підсвічену «пігулку» під значком. */
         #main-nav button[id^="nav-"] svg, #invest-nav button[id^="nav-"] svg { box-sizing: content-box; padding: 3px 16px; border-radius: 999px; transition: background-color .2s; }
-        #main-nav button.text-sumacc svg, #invest-nav button.text-sumacc svg { background-color: rgba(150, 153, 255, .18); }
+        #main-nav button.text-sumacc svg, #invest-nav button.text-sumacc svg { background-color: var(--nav-pill); }
         #form-amount::-webkit-inner-spin-button, #form-amount::-webkit-outer-spin-button { -webkit-appearance: none; }
         #form-amount { -moz-appearance: textfield; appearance: textfield; }
         .toast-top { top: max(3.5rem, calc(env(safe-area-inset-top) + 1.5rem)); }
@@ -98,7 +122,7 @@
             </div>
             <p id="search-summary" class="hidden text-xs font-semibold text-sumtext text-center mt-3"></p>
             <div id="overview-summary" class="space-y-2.5 mt-1">
-                <div class="rounded-[26px] p-3 text-white border border-sumline" style="background: linear-gradient(160deg, #2d3146 0%, #222534 100%)">
+                <div class="rounded-[26px] p-3 text-white border border-sumline" style="background: var(--hero)">
                     <div class="px-1.5 pt-0.5 pb-3">
                         <p class="text-[13px] text-white/80">Загальний баланс</p>
                         <p class="text-[36px] leading-tight font-semibold tracking-tight text-white" id="balance-display">0,00 PLN</p>
@@ -168,7 +192,27 @@
 
         <main id="view-settings" class="hidden flex-1 overflow-y-auto px-4 no-scrollbar z-10 space-y-6 pb-24">
             <div>
-                <h2 class="text-xs font-bold text-sumtext uppercase tracking-widest mb-3 ml-2 mt-4">Банк</h2>
+                <h2 class="text-xs font-bold text-sumtext uppercase tracking-widest mb-3 ml-2 mt-4">Вигляд</h2>
+                <div class="bg-sumcard p-4 rounded-[24px] space-y-3">
+                    <div class="grid grid-cols-3 gap-2" id="theme-tiles">
+                    <button type="button" data-act="theme" data-arg="auto" aria-pressed="false" class="flex flex-col gap-2 p-2 rounded-[18px] border-2 border-sumline text-left text-[13px] font-semibold text-sumink active:opacity-80">
+                        <span class="block h-[84px] rounded-xl relative overflow-hidden" style="background: linear-gradient(135deg, #ecebe8 50%, #181a24 50%)" aria-hidden="true"><span class="absolute left-2 right-2 top-2.5 h-6 rounded-lg" style="background: linear-gradient(135deg, #4647cf 50%, #232635 50%)"></span><span class="absolute left-2 w-[36%] top-[42px] h-8 rounded-lg" style="background: #fafaf8"></span><span class="absolute right-2 w-[36%] top-[42px] h-8 rounded-lg" style="background: #e0933a"></span></span>
+                        <span class="flex items-center justify-between px-0.5 pb-0.5"><span>Авто</span><span data-theme-check class="w-5 h-5 rounded-full border-2 border-sumline flex items-center justify-center text-[11px] text-white"></span></span>
+                    </button>
+                    <button type="button" data-act="theme" data-arg="light" aria-pressed="false" class="flex flex-col gap-2 p-2 rounded-[18px] border-2 border-sumline text-left text-[13px] font-semibold text-sumink active:opacity-80">
+                        <span class="block h-[84px] rounded-xl relative overflow-hidden" style="background: #ecebe8" aria-hidden="true"><span class="absolute left-2 right-2 top-2.5 h-6 rounded-lg" style="background: linear-gradient(135deg, #4647cf, #8e3fa9)"></span><span class="absolute left-2 w-[36%] top-[42px] h-8 rounded-lg" style="background: #fafaf8"></span><span class="absolute right-2 w-[36%] top-[42px] h-8 rounded-lg" style="background: #e0933a"></span></span>
+                        <span class="flex items-center justify-between px-0.5 pb-0.5"><span>Світла</span><span data-theme-check class="w-5 h-5 rounded-full border-2 border-sumline flex items-center justify-center text-[11px] text-white"></span></span>
+                    </button>
+                    <button type="button" data-act="theme" data-arg="dark" aria-pressed="false" class="flex flex-col gap-2 p-2 rounded-[18px] border-2 border-sumline text-left text-[13px] font-semibold text-sumink active:opacity-80">
+                        <span class="block h-[84px] rounded-xl relative overflow-hidden" style="background: #181a24" aria-hidden="true"><span class="absolute left-2 right-2 top-2.5 h-6 rounded-lg" style="background: #232635"></span><span class="absolute left-2 w-[36%] top-[42px] h-8 rounded-lg" style="background: #232635"></span><span class="absolute right-2 w-[36%] top-[42px] h-8 rounded-lg" style="background: #e0933a"></span></span>
+                        <span class="flex items-center justify-between px-0.5 pb-0.5"><span>Темна</span><span data-theme-check class="w-5 h-5 rounded-full border-2 border-sumline flex items-center justify-center text-[11px] text-white"></span></span>
+                    </button>
+                    </div>
+                    <p class="text-[13px] leading-snug text-sumtext">«Авто» повторює тему iPhone.</p>
+                </div>
+            </div>
+            <div>
+                <h2 class="text-xs font-bold text-sumtext uppercase tracking-widest mb-3 ml-2">Банк</h2>
                 <div class="bg-sumcard p-5 rounded-[24px]">
                     <button id="btn-pko" class="w-full py-3 text-sm font-semibold text-sumacc bg-sumacc/25 rounded-xl">⬆️ Імпорт виписки PKO (CSV)</button>
                 </div>

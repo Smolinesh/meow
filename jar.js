@@ -354,7 +354,7 @@ function jarSvg(geo, placed, label, style = '') {
     }).join('');
     return `<svg viewBox="0 0 ${geo.VBW.toFixed(0)} ${geo.VBH}" role="img" aria-label="${label}" style="display:block;${style}"><defs>${defs}</defs>`
         + `<ellipse cx="${geo.cx.toFixed(1)}" cy="${(geo.yb + 4 * f).toFixed(1)}" rx="${(geo.Wo * 0.51).toFixed(1)}" ry="${8 * f}" fill="url(#jg-shadow)"/>`
-        + `<rect x="${(geo.cx - lid / 2).toFixed(1)}" y="${5 * f}" width="${lid.toFixed(1)}" height="${17 * f}" rx="${5 * f}" fill="#3a3f56"/><rect x="${(geo.cx - lid / 2).toFixed(1)}" y="${5 * f}" width="${lid.toFixed(1)}" height="${5 * f}" rx="${2.5 * f}" fill="#fff" fill-opacity=".12"/>`
+        + `<rect x="${(geo.cx - lid / 2).toFixed(1)}" y="${5 * f}" width="${lid.toFixed(1)}" height="${17 * f}" rx="${5 * f}" fill="${(typeof window !== 'undefined' && window.IS_LIGHT) ? '#b4b2aa' : '#3a3f56'}"/><rect x="${(geo.cx - lid / 2).toFixed(1)}" y="${5 * f}" width="${lid.toFixed(1)}" height="${5 * f}" rx="${2.5 * f}" fill="#fff" fill-opacity=".12"/>`
         + `<path d="${jarOutlineD(geo)}" fill="url(#jg-glass)" stroke="#6a7190" stroke-width="${(2.6 * f).toFixed(1)}" stroke-linejoin="round"/>${stones}`
         + `<path d="M${(geo.xl + 14 * f).toFixed(1)} ${(geo.ys + 16 * f).toFixed(1)}V${(geo.yb - 44 * f).toFixed(1)}" stroke="#fff" stroke-opacity=".22" stroke-width="${4 * f}" stroke-linecap="round"/>`
         + `<path d="M${(geo.xr - 14 * f).toFixed(1)} ${(geo.ys + 16 * f).toFixed(1)}V${(geo.ys + 70 * f).toFixed(1)}" stroke="#fff" stroke-opacity=".1" stroke-width="${3 * f}" stroke-linecap="round"/></svg>`;

@@ -2,3 +2,4 @@ tools/node_modules/
 tools/*.png
 tools/*.log
 *.log
+tools/inv/

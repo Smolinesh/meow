@@ -1,0 +1,10 @@
+{
+  "name": "meow-tools",
+  "private": true,
+  "description": "Перевірки Meow: юніт-тести, мок Apps Script, e2e в браузері",
+  "devDependencies": {
+    "@fontsource-variable/onest": "^5.3.1",
+    "chart.js": "4.4.1",
+    "tailwindcss": "^3.4.19"
+  }
+}
